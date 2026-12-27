@@ -1,6 +1,6 @@
 /* run by hand and in tests only, never packed into the app */
 const fs = require('node:fs'), T = require('node:os').tmpdir().replaceAll('\\', '/');
-module.exports = async ({ app, win, L, S, M, dir, peek, watch, quiet, start, F, openSet, setWin }) => {
+module.exports = async ({ app, win, L, S, M, dir, peek, watch, quiet, start, digest, F, openSet, setWin }) => {
   const zz = ms => new Promise(r => setTimeout(r, ms)), js = c => win.webContents.executeJavaScript(c, true), out = [];
   const ok = (n, c) => { out.push((c ? 'PASS ' : 'FAIL ') + n); console.log('>>', out.at(-1)); fs.writeFileSync(dir + '/report.json', JSON.stringify(out, null, 1)); };
   const shot = async (n, w = win) => { for (let i = 0; i < 5; i++) try { return void await shot0(n, w); } catch (e) { await zz(500); } console.log('>> no picture', n); };
@@ -35,6 +35,7 @@ module.exports = async ({ app, win, L, S, M, dir, peek, watch, quiet, start, F, 
     ok('watches together, without refusing or searching', L.watch && last().img && !last().wiki && (await txt()).startsWith('やったー')); await peek(true); await zz(300); ok('says something about it', (await txt()).startsWith('でっか') && last().n_img === 3 && L.movie.notes[0] === '城が出た'); await shot('6b-movie');
     await say('これなに？'); await until(() => !L.busy && last().t.includes('これなに')); await zz(300); ok('knows what was seen, does not search', last().notes && !last().wiki);
     await say('終わった！'); await until(() => !L.movie, 60); ok('ends', !L.watch && !L.movie);
+    ok('earlier words go along', last().prev.length > 8 && last().prev.includes('ぼくは猫が好きって覚えて')); ok('talk is kept in a file', JSON.parse(fs.readFileSync(dir + '/user/talk.json', 'utf8')).length > 10); await digest(true); ok('learns by itself', M().facts.includes('StoneBlockで遊んでいる'));
     const n0 = JSON.parse(fs.readFileSync(T + '/seen.json')).length; await peek(true); ok('never looks while off', JSON.parse(fs.readFileSync(T + '/seen.json')).length === n0);
     watch(true); await peek(true); await zz(500); await shot('6-invite'); ok('invites', await js("document.querySelectorAll('#btns button').length===2")); ok('nothing opened by itself', opened.length === 0); ok('likes grow', M().likes[0] === 'お城');
     await js("document.querySelector('#btns .go').click()"); await zz(200); ok('opens after yes', opened.length === 1 && opened[0].startsWith('https://www.youtube.com/results?search_query='));

@@ -151,7 +151,7 @@ $('#img').onclick = async () => {
   m.textContent = '画像が大きすぎます。4MBまでの画像を選んでください。';
   if (r && r !== 'big') save({ img: r });
 };
-const NAMES = { likes: '好きなもの', curious: '気になっていること', facts: 'あなたのこと（「〇〇って覚えて」と言うと増えます）' };
+const NAMES = { likes: '好きなもの', curious: '気になっていること', facts: 'あなたのこと' };
 function mem(m) {
   const out = [];
   for (const [k, n] of Object.entries(NAMES)) {
@@ -167,7 +167,7 @@ function mem(m) {
   }
   $('#mem').replaceChildren(...out);
 }
-$('#all').onclick = async () => confirm('覚えたことを全部消します。いいですか？') && mem(await app.forget('all'));
+$('#all').onclick = async () => confirm('覚えたことと、今までの会話を全部消します。いいですか？') && mem(await app.forget('all'));
 /* ---------- what is still missing before it can talk ---------- */
 async function prep(p) {
   if (document.hidden) return;

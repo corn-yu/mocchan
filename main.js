@@ -122,7 +122,7 @@ async function wake(on = true) {
     if (!on) await ask('/api/generate', { model: S.model || B.pickModel((await gpu()).mb), keep_alive: 0 }, 10e3);
     else if ((await ready()).has) {
       L.waking = true;
-      await ask('/api/generate', { model: S.model || B.pickModel((await gpu()).mb), keep_alive: KEEP, options: { num_ctx: 4096 } }, 180e3);
+      await ask('/api/generate', { model: S.model || B.pickModel((await gpu()).mb), keep_alive: KEEP, options: { num_ctx: 8192 } }, 180e3);
     }
   } catch (e) {}
   L.waking = false;
@@ -132,7 +132,7 @@ async function think(messages, opt = {}) {
   L.busy = c;
   state();
   const model = S.model || B.pickModel((await gpu()).mb);
-  const body = { model, messages, think: !!opt.deep, stream: !!opt.each, keep_alive: KEEP, options: { num_ctx: 4096, temperature: opt.cool ? 0.4 : S.joke === 'fun' ? 0.9 : 0.7, top_p: 0.9, repeat_penalty: 1.1, num_predict: opt.deep ? 1800 : opt.format ? 300 : 260 } };
+  const body = { model, messages, think: !!opt.deep, stream: !!opt.each, keep_alive: KEEP, options: { num_ctx: 8192, temperature: opt.cool ? 0.4 : S.joke === 'fun' ? 0.9 : 0.7, top_p: 0.9, repeat_penalty: 1.1, num_predict: opt.deep ? 1800 : opt.format ? 300 : 260 } };
   if (opt.format) body.format = opt.format;
   try {
     const r = await ask('/api/chat', body, opt.ms || 180e3, c.signal).catch(e => {
@@ -198,9 +198,24 @@ const got = k => {
   if (n) store('friend.json', F), state(), tell('pt', n);
 };
 const keep = (me, t) => {
-  log.push({ me, t });
-  log = log.slice(-40);
+  log.push({ me, t, at: Date.now() });
+  log = log.slice(-B.LOG);
+  store('talk.json', log);
+  if (me) L.fresh = (L.fresh || 0) + 1;
 };
+/* in a quiet moment after some talk: what of it is worth keeping for good? */
+async function digest(now = false) {
+  if (!begun || !L.fresh || L.busy || L.hush || L.pull || L.movie || (!now && Date.now() - L.spoke < 25e3)) return;
+  const n = L.fresh;
+  L.fresh = 0;
+  try {
+    const p = think(B.keepMessages(S, M, log.slice(-Math.min(24, n * 2 + 4))), { format: B.KEEP, cool: true }),
+      mine = L.busy,
+      l = B.readKeep(await p);
+    if (mine.signal.aborted) return void (L.fresh += n); // somebody spoke: later
+    if (l.filter(f => B.addTo(M.facts, f, 60)).length) store('memory.json', M);
+  } catch (e) {}
+}
 const why = e =>
   e.status === 404
     ? { setup: true, t: 'まだAIの準備ができてないみたい。準備の画面を見てね。' }
@@ -229,7 +244,11 @@ async function talk(text, withScreen) {
     // it cannot see anything now: said by the program, since the AI would make something up
     L.busy?.abort();
     L.asked = text;
-    return tell('say', { t: want === 'seeing' ? 'ううん、いまは画面を見てないよ。見せてくれる？' : 'どれどれ？画面を見てもいい？', mood: 'think', done: true, eye: true, plain: true });
+    const t = want === 'seeing' ? 'ううん、いまは画面を見てないよ。見せてくれる？' : 'どれどれ？画面を見てもいい？';
+    keep(true, text);
+    keep(false, t);
+    L.spoke = Date.now();
+    return tell('say', { t, mood: 'think', done: true, eye: true, plain: true });
   }
   L.busy?.abort();
   L.spoke = Date.now();
@@ -442,6 +461,7 @@ app.whenReady().then(() => {
   S = B.cleanSettings(load('settings.json'));
   M = B.cleanMem(load('memory.json'));
   F = B.cleanFriend(load('friend.json'));
+  log = B.cleanLog(load('talk.json'));
   make();
   openSet();
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets/tray.png')));
@@ -456,11 +476,12 @@ app.whenReady().then(() => {
   });
   screen.on('display-metrics-changed', () => begun && win.isVisible() && showIt());
   setInterval(peek, 5000);
+  setInterval(digest, 7000);
   if (app.isPackaged) U.start(o => {
     L.upd = o;
     state();
   }, process.argv.includes('--update-now'));
-  if (TEST) require('./test/smoke.js')({ app, win, L, S: () => S, M: () => M, dir: TEST, peek, watch, quiet, start, F: () => F, openSet, setWin: () => setWin });
+  if (TEST) require('./test/smoke.js')({ app, win, L, S: () => S, M: () => M, dir: TEST, peek, watch, quiet, start, digest, log: () => log, F: () => F, openSet, setWin: () => setWin });
 });
 
 /* only the app's own two pages may ask for anything */
@@ -480,6 +501,7 @@ on('eye', how => {
   L.asked = null;
   if (!t || (how !== 'once' && how !== 'on')) return;
   if (how === 'on') watch(true);
+  log = log.slice(0, -2); // asked again right away, now with the picture
   return talk(t, true);
 });
 on('stop', () => void L.busy?.abort());
@@ -541,6 +563,7 @@ on('forget', (k, i) => {
   if (k === 'all') {
     M = B.cleanMem(null);
     log = [];
+    store('talk.json', log);
   } else if (Array.isArray(M[k]) && Number.isInteger(i)) M[k].splice(i, 1);
   store('memory.json', M);
   return M;

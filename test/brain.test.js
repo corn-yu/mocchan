@@ -27,7 +27,7 @@ t('points', () => {
 });
 t('the first name moves on, a chosen one stays', () => { a.equal(B.cleanSettings({ name: 'おもち' }).name, 'もっちゃん'); a.equal(B.cleanSettings({ name: 'しろ' }).name, 'しろ'); });
 t('what is too big for the card is said so', () => { a.equal(B.fits(6.6, 6144), false); a.equal(B.fits(3.4, 6144), true); a.equal(B.fits(6.6, 8188), false); a.equal(B.fits(6.6, 12282), true); });
-t('jokes', () => { const n = o => B.chatMessages(B.cleanSettings(o), M, [], 'x').length; a.equal(n({}), 10); a.equal(n({ joke: 'calm' }), 2); a.equal(n({ talk: '関西弁' }), 2); a.ok(!B.persona(S, M).includes('undefined')); });
+t('jokes', () => { const n = o => B.chatMessages(B.cleanSettings(o), M, [], 'x').length; const y = o => B.chatMessages(B.cleanSettings(o), M, [], 'x')[0].content.includes('見本'); a.equal(n({}), 2); a.equal(y({}), true); a.equal(y({ joke: 'calm' }), false); a.equal(y({ talk: '関西弁' }), false); a.ok(!B.persona(S, M).includes('undefined')); });
 t('only Japanese', () => {
   for (const x of ['読書って楽しいもち！', '人々が〇をつけた', '了解', '鬱と髙橋さんと㈱', '東京都千代田区', 'OK！😀']) a.equal(B.foreign(x), false, x);
   for (const x of ['本を读むよ', '你好', '这个很有意思', '我觉得今天天气非常好', '안녕']) a.equal(B.foreign(x), true, x);
@@ -51,4 +51,11 @@ t('says what is true now', () => {
   const c = (shot, o) => B.chatMessages(S, M, [], 'x', shot, 'T', null, o).at(-1).content;
   a.ok(c(null).includes('見えていない')); a.ok(!c('A').includes('見えていない')); a.ok(c('A', { movie: true, notes: ['城が出た'] }).includes('城が出た'));
   a.deepEqual(B.readScene('{"scene":"城","speak":true,"say":"でか！","mood":"happy"}'), { scene: '城', say: 'でか！', mood: 'happy' }); a.equal(B.readScene('{"scene":"城","speak":true,"say":"動画は再生できないよ","mood":"happy"}').say, ''); a.equal(B.readScene('x'), null);
+});
+t('remembers the talk', () => {
+  const l = [{ me: true, t: 'うちの犬の名前はポチだよ', at: Date.now() - 3 * 864e5 }, { me: false, t: 'ポチ！かわいい名前！', at: Date.now() - 3 * 864e5 }, ...Array.from({ length: 60 }, (_, i) => ({ me: i % 2 === 0, t: 'ひまだなあ、なにしようかなあ ' + i, at: Date.now() - 6e4 }))];
+  const m = B.chatMessages(S, M, l, '犬の名前なんだっけ？'); a.ok(m.length > 30 && m.length < 45); a.ok(m.at(-1).content.includes('3日前、相手：うちの犬の名前はポチだよ')); a.equal(m.at(-2).content, l.at(-1).t);
+  a.deepEqual(B.recall(l, 'うん', 0), []); a.equal(B.cleanLog([{ t: 1 }, null, { me: 1, t: 'あ' }]).length, 1); a.deepEqual(B.cleanLog({}), []);
+  a.ok(B.recent([{ t: 'あ'.repeat(900) }, ...Array.from({ length: 10 }, () => ({ t: 'い'.repeat(400) }))].map(e => ({ me: true, ...e }))).length < 9);
+  a.deepEqual(B.readKeep('{"facts":["猫が好き","電話は090","这个"],"promises":["明日マイクラをする"]}'), ['猫が好き', '約束：明日マイクラをする']); a.deepEqual(B.readKeep('x'), []);
 });
