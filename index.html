@@ -9,11 +9,11 @@ main{background:#fff9f0;border-radius:44px 44px 0 0;padding:44px 0 50px}h2{font-
 @media(prefers-reduced-motion:reduce){.bd{animation:none!important}}</style>
 <header class="w"><h1>もっちゃん</h1><p>画面のすみに住む、ちっちゃいお餅。<br>いっしょに画面を見て、ボケたり、調べたり、誘ってきたりします。</p>
 <a class="dl" href="https://github.com/corn-yu/mocchan/releases/latest/download/omochi-setup.exe">Windows用をダウンロード</a><p class="s">無料・登録なし・約150MB</p><button id="mo" aria-label="もっちゃんをつつく"></button></header>
-<main><div class="w"><h2>できること</h2><ul><li>話しかけると返事をする。「画面も」をつけると、画面を見て答える</li><li>わからないことは、ネットで調べてから答える</li><li>「画面を見ていい」をONにすると、自分から感想を言ったり、「似たの見てみない？」と誘ったりする</li><li>「もち」としか言わない声。気分で言い方が変わる</li><li>話すとたまるポイントで、飾りやおやつと交換</li></ul>
+<main><div class="w"><h2>できること</h2><ul><li>話しかけると返事をする。「画面も」をつけると、画面を見て答える</li><li>わからないことは、ネットで調べてから答える</li><li>「画面を見ていい」をONにすると、自分から感想を言ったり、「似たの見てみない？」と誘ったりする</li><li>声で話しかけられる。声を文字にするAIも、パソコンの中だけで動く</li><li>いっしょに動画を見て、ツッコんだり驚いたりする</li><li>「もち」としか言わない声。気分で言い方が変わる</li><li>話すとたまるポイントで、飾りやおやつと交換</li></ul>
 <h2>キャラクター</h2><div id="all"></div>
 <h2>始め方</h2><ol><li>ダウンロードした「omochi-setup」を開く。「WindowsによってPCが保護されました」と出たら、詳細情報→実行</li><li>スタート画面の「おしゃべりの準備」を順番に押す。AIを動かす無料ソフト（Ollama）と、AI（約3〜7GB）を入れます</li><li>「スタート」を押すと、もっちゃんだけが画面に残ります</li></ol>
 <h2>必要なもの</h2><p>Windows 10 / 11（64ビット）。NVIDIAのグラボ（メモリ6GB以上）がおすすめです。グラボがなくても動きますが、返事はとても遅くなります。</p>
-<h2>安心のために</h2><ul><li>AIはパソコンの中で動きます。画面の画像は保存せず、外にも送りません</li><li>ネットで調べるときは、検索サービス（You.com、Parallel、Wikipedia）に検索する言葉だけを送ります。OFFにもできます</li><li>勝手にページを開いたり、買い物をしたり、メッセージを送ったりはしません</li><li>AIなので、まちがったことも言います。大事なことは「見たページ」で確かめてください</li></ul>
+<h2>安心のために</h2><ul><li>AIはパソコンの中で動きます。画面の画像と声は保存せず、外にも送りません</li><li>会話は、覚えておくためにパソコンの中に保存します。設定からいつでも全部消せます</li><li>ネットで調べるときは、検索サービス（You.com、Parallel、Wikipedia）に検索する言葉だけを送ります。OFFにもできます</li><li>勝手にページを開いたり、買い物をしたり、メッセージを送ったりはしません</li><li>AIなので、まちがったことも言います。大事なことは「見たページ」で確かめてください</li></ul>
 <p class="s">キャラクターの絵と名前の権利は作者にあります。「もち」の声は HTS Voice "Mei"（© 2009-2013 名古屋工業大学、<a href="https://creativecommons.org/licenses/by/3.0/deed.ja">CC BY 3.0</a>）を加工しています。</p></div></main>
 <script src="ui/mochi.js"></script><script>
 const m=document.querySelector('#mo'),F=['smile','happy','surprised','sleepy','sulky'];let i=0;const d=()=>m.innerHTML=mochi({},F[i]);d();m.onclick=()=>{i=(i+1)%F.length;d();m.classList.remove('p');void m.offsetWidth;m.classList.add('p');setTimeout(()=>m.classList.remove('p'),520)};

@@ -71,6 +71,7 @@ jobs:
           $r.installed = Ver; $r.opened = (Main).Count; Shot 'installed'
           $r.shortcut = Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'もっちゃん.lnk')
           $r.ears = (Get-ChildItem "$inst\resources\app.asar.unpacked\node_modules\sherpa-onnx-win-x64\*.node" -ErrorAction SilentlyContinue).Count
+          Get-Process omochi -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
           $e = Start-Process -PassThru "$inst\omochi.exe" -ArgumentList "--hear-test=$((Resolve-Path test\speech.wav).Path)"; $null = $e.WaitForExit(200000); $r.heard = Get-Content "$env:TEMP\mocchan-heard.txt" -Raw -Encoding utf8 -ErrorAction SilentlyContinue
           Get-Process omochi -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
           $s = Start-Process -PassThru -WindowStyle Hidden python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '--directory', (Resolve-Path out\next).Path
