@@ -1,0 +1,13 @@
+#!/bin/bash
+# makes dist/omochi-setup.exe on Linux (electron-builder's own installer needs Wine, this one does not)
+set -e
+cd "$(dirname "$0")"
+rm -rf dist
+npx electron-builder --win dir --x64 --publish never >/tmp/eb.log 2>&1 || { tail -20 /tmp/eb.log; exit 1; }
+( cd dist/win-unpacked
+  find . -type f | sed 's|^\./||;s|/|\\|g;s|.*|  Delete "$INSTDIR\\&"|'
+  find . -mindepth 1 -type d | sort -r | sed 's|^\./||;s|/|\\|g;s|.*|  RMDir "$INSTDIR\\&"|' ) > dist/files.nsh
+N=$(find ~/.cache/electron-builder -name makensis -type f | grep linux | head -1)
+export NSISDIR=$(find ~/.cache/electron-builder -type d -name Stubs | head -1 | xargs dirname)
+"$N" -V2 -INPUTCHARSET UTF8 -DVER=$(node -p "require('./package.json').version") setup.nsi
+ls -la dist/omochi-setup.exe

@@ -1,0 +1,19 @@
+{
+  "name": "mochi-friend",
+  "productName": "おもち",
+  "version": "0.1.0",
+  "description": "画面を見て話す、ちっちゃいお餅",
+  "author": "mochi-friend",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "start": "electron .", "test": "node --test", "build": "electron-builder --win --x64 --publish never" },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "local.mochi-friend",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "brain.js", "preload.js", "ui/**", "assets/**", "package.json"],
+    "electronLanguages": ["ja", "en-US"],
+    "win": { "target": "nsis", "icon": "assets/icon.ico", "executableName": "omochi" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": "always", "shortcutName": "おもち", "artifactName": "omochi-setup.${ext}", "language": "1041", "deleteAppDataOnUninstall": false }
+  }
+}

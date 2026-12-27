@@ -1,0 +1,25 @@
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;font:15px/1.6 "BIZ UDPGothic","Yu Gothic UI","Meiryo",system-ui,sans-serif;color:#4a3b3b;user-select:none}
+body{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;padding:8px 12px 6px}
+button{font:inherit;color:inherit;border:0;border-radius:99px;background:#ffe9d6;padding:6px 14px;cursor:pointer}
+button:hover{background:#ffdcbd}button:focus-visible,input:focus-visible{outline:3px solid #f08a5d;outline-offset:1px}
+#bub{position:relative;max-width:100%;min-width:90px;background:#fffdf9;border:2px solid #ead9c8;border-radius:20px;padding:10px 16px;box-shadow:0 4px 14px #4a3b3b26;user-select:text}
+#bub::after{content:"";position:absolute;left:50%;bottom:-9px;width:14px;height:14px;margin-left:-7px;background:#fffdf9;border:solid #ead9c8;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#txt{max-height:250px;overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap}
+#btns{display:flex;gap:8px;flex-wrap:wrap}#btns:not(:empty){margin-top:8px}.go,#go{background:#f08a5d;color:#3a1c0e;font-weight:700}.go:hover,#go:hover{background:#f59d76}
+#ask{display:flex;gap:6px;width:100%;background:#fffdf9;border:2px solid #ead9c8;border-radius:99px;padding:5px;box-shadow:0 4px 14px #4a3b3b26}
+#q{flex:1;min-width:0;border:0;background:transparent;font:inherit;color:inherit;padding:0 10px;border-radius:99px}#ask button{flex:none;padding:6px 12px}
+[aria-pressed=true]{background:#4f8a5b!important;color:#fff}
+#bar{display:flex;gap:6px;font-size:13px}#bar button{background:#fffdf9;border:2px solid #ead9c8;padding:3px 12px}
+#me{position:relative;display:flex;justify-content:center}
+#badge{position:absolute;top:-4px;left:78%;white-space:nowrap;background:#4f8a5b;color:#fff;font-size:11px;line-height:1.5;padding:1px 9px;border-radius:99px;z-index:1}
+#mo{background:none;padding:0;border-radius:45%;width:var(--s);cursor:grab;touch-action:none;line-height:0}#mo:hover{background:none}
+#mo svg,#mo img{width:100%;display:block;overflow:visible;pointer-events:none}#mo img{max-height:180px;object-fit:contain}
+.ln{fill:none;stroke:#4a3b3b;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}.zz{font:700 20px sans-serif;fill:#8d86a8;animation:zz 2.6s infinite}.z2{font-size:26px;animation-delay:.5s}
+.bd,#mo img{transform-origin:50% 92%;transform-box:view-box;animation:br 3.6s ease-in-out infinite}
+#mo.talk .bd,#mo.talk img{animation:tk .42s ease-in-out infinite}#mo.poke .bd,#mo.poke img{animation:pk .5s ease-out}#mo.hop .bd,#mo.hop img{animation:hp .55s ease-in-out infinite}#mo.drag .bd,#mo.drag img{animation:none;transform:scale(.86,1.2)}
+.eye{transform-origin:50% 102px;transform-box:view-box;animation:bl 5.2s infinite}
+@keyframes br{50%{transform:scale(1.03,.96)}}@keyframes tk{50%{transform:scale(1.04,.94)}}@keyframes pk{25%{transform:scale(1.2,.72)}60%{transform:scale(.92,1.1)}}
+@keyframes hp{0%,100%{transform:scale(1.08,.9)}45%{transform:translateY(-20px) scale(.95,1.06)}}@keyframes bl{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.08)}}@keyframes zz{0%{opacity:0}50%{opacity:1}100%{opacity:0;transform:translate(6px,-10px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.pt{position:absolute;top:-6px;right:78%;font-weight:700;font-size:14px;color:#8a4a12;background:#ffe39b;border-radius:99px;padding:0 9px;line-height:1.6;pointer-events:none;animation:up 1.8s ease-out forwards}@keyframes up{to{transform:translateY(-26px);opacity:0}}

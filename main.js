@@ -1,0 +1,431 @@
+'use strict';
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, shell, desktopCapturer, globalShortcut, dialog, nativeImage } = require('electron');
+const fs = require('node:fs'),
+  path = require('node:path'),
+  { execFile } = require('node:child_process');
+const B = require('./brain.js');
+
+const arg = k => process.argv.find(a => a.startsWith(k))?.slice(k.length) || '';
+const TEST = app.isPackaged ? '' : arg('--test=');
+const API = (!app.isPackaged && arg('--api=')) || 'http://127.0.0.1:11434';
+if (TEST) app.setPath('userData', path.join(TEST, 'user'));
+if (!app.requestSingleInstanceLock()) app.quit();
+
+const W = 380,
+  H = 560;
+let win, setWin, tray, quitting = false;
+const file = n => path.join(app.getPath('userData'), n);
+const load = n => {
+  try {
+    return JSON.parse(fs.readFileSync(file(n), 'utf8'));
+  } catch (e) {
+    return null;
+  }
+};
+/* first beside it, then in its place: being switched off in the middle leaves the old one whole */
+const store = (n, o) => {
+  try {
+    fs.writeFileSync(file(n + '.new'), JSON.stringify(o));
+    fs.renameSync(file(n + '.new'), file(n));
+  } catch (e) {}
+};
+let S, M, F, begun = false, log = [];
+const L = { watch: false, hush: false, busy: null, last: 0, spoke: 0, noInvite: 0, small: null, gpu: null, pull: null };
+const tell = (k, v) => win && !win.isDestroyed() && win.webContents.send(k, v);
+const state = () => {
+  const o = { s: S, watch: L.watch, hush: L.hush, busy: !!L.busy, begun, f: { ...F, lv: B.level(F) } };
+  tell('state', o);
+  if (setWin && !setWin.isDestroyed()) setWin.webContents.send('state', o);
+  tray?.setContextMenu(menu());
+  return o;
+};
+
+/* ---------- the AI, which runs on this computer (Ollama) ---------- */
+async function ask(p, body, ms, signal) {
+  const c = new AbortController(),
+    t = ms && setTimeout(() => c.abort(), ms);
+  signal?.addEventListener('abort', () => c.abort());
+  try {
+    const r = await fetch(API + p, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), signal: c.signal });
+    if (!r.ok) throw Object.assign(new Error((await r.text().catch(() => '')).slice(0, 300) || r.status), { status: r.status });
+    return r;
+  } finally {
+    if (!body?.stream) clearTimeout(t);
+  }
+}
+function gpu() {
+  return (L.gpu ||= new Promise(done => {
+    execFile('nvidia-smi', ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits'], { timeout: 6000, windowsHide: true }, (e, out) => {
+      const g = String(out || '')
+        .split('\n')
+        .map(l => /^(.*),\s*(\d+)\s*$/.exec(l.trim()))
+        .filter(Boolean)
+        .map(m => ({ name: m[1], mb: +m[2] }))
+        .sort((a, b) => b.mb - a.mb)[0];
+      done(!e && g ? g : { name: '', mb: 0 });
+    });
+  }));
+}
+async function ready() {
+  const g = await gpu(),
+    want = S.model || B.pickModel(g.mb);
+  const o = { gpu: g, want, best: B.pickModel(g.mb), models: B.MODELS, up: false, has: false, pull: L.pull };
+  try {
+    const r = await (await ask('/api/tags', null, 3000)).json();
+    o.up = true;
+    o.has = (r.models || []).some(m => m.name === want || m.model === want);
+  } catch (e) {}
+  return o;
+}
+async function lines(r, each) {
+  const d = new TextDecoder();
+  let rest = '';
+  for await (const c of r.body) {
+    rest += d.decode(c, { stream: true });
+    const a = rest.split('\n');
+    rest = a.pop();
+    for (const l of a) if (l.trim()) each(JSON.parse(l));
+  }
+  if (rest.trim()) each(JSON.parse(rest));
+}
+async function pull() {
+  if (L.pull && !L.pull.err) return;
+  const model = (await ready()).want;
+  const say = o => {
+    L.pull = o;
+    tell('pull', o);
+  };
+  say({ pct: 0 });
+  try {
+    const sz = {};
+    await lines(await ask('/api/pull', { model, stream: true }), o => {
+      if (o.error) throw new Error(o.error);
+      if (o.digest && o.total) sz[o.digest] = [o.completed || 0, o.total];
+      const a = Object.values(sz),
+        t = a.reduce((n, x) => n + x[1], 0);
+      if (t) say({ pct: Math.floor((a.reduce((n, x) => n + x[0], 0) / t) * 100) });
+    });
+    L.pull = null;
+    tell('pull', { pct: 100, done: true });
+  } catch (e) {
+    say({ pct: 0, err: String(e.message).slice(0, 200) });
+  }
+}
+async function think(messages, opt = {}) {
+  const c = new AbortController();
+  L.busy = c;
+  state();
+  const model = S.model || B.pickModel((await gpu()).mb);
+  const body = { model, messages, think: false, stream: !!opt.each, keep_alive: '5m', options: { num_ctx: 4096, temperature: 0.8, num_predict: opt.format ? 300 : 260 } };
+  if (opt.format) body.format = opt.format;
+  try {
+    const r = await ask('/api/chat', body, opt.ms || 180e3, c.signal);
+    let t = '';
+    if (!opt.each) t = (await r.json()).message?.content || '';
+    else
+      await lines(r, o => {
+        if (o.error) throw new Error(o.error);
+        t += o.message?.content || '';
+        opt.each(B.tidy(t));
+      });
+    return c.signal.aborted ? null : t;
+  } finally {
+    if (L.busy === c) L.busy = null;
+    state();
+  }
+}
+
+/* ---------- looking at the screen ---------- */
+async function look() {
+  const at = screen.getDisplayMatching(win.getBounds()),
+    k = Math.min(1, 1280 / at.size.width);
+  // the character itself does not belong in the picture
+  win.setContentProtection(true);
+  try {
+    await new Promise(r => setTimeout(r, 80));
+    const l = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(at.size.width * k), height: Math.round(at.size.height * k) } });
+    const s = l.find(x => x.display_id === String(at.id)) || l[0];
+    if (!s || s.thumbnail.isEmpty()) return null;
+    return { jpg: s.thumbnail.toJPEG(78).toString('base64'), small: grey(s.thumbnail) };
+  } finally {
+    if (!win.isDestroyed()) win.setContentProtection(false);
+  }
+}
+const grey = i => {
+  const b = i.resize({ width: 32, height: 18 }).toBitmap(),
+    o = [];
+  for (let n = 0; n < b.length; n += 4) o.push((b[n] + b[n + 1] + b[n + 2]) / 3);
+  return o;
+};
+/* the windows come in the order they lie on the desktop */
+async function title() {
+  const own = new Set(BrowserWindow.getAllWindows().map(w => w.getMediaSourceId().split(':')[1]));
+  const l = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } }).catch(() => []);
+  return B.str(l.find(w => !own.has(w.id.split(':')[1]) && w.name)?.name, 100);
+}
+
+/* ---------- talking ---------- */
+const got = k => {
+  const n = B.earn(F, k);
+  if (n) store('friend.json', F), state(), tell('pt', n);
+};
+const keep = (me, t) => {
+  log.push({ me, t });
+  log = log.slice(-40);
+};
+const why = e =>
+  e.status === 404
+    ? { setup: true, t: 'まだAIの準備ができてないみたい。準備の画面を見てね。' }
+    : e.cause?.code === 'ECONNREFUSED' || /fetch failed/.test(e.message)
+      ? { setup: true, t: '頭の中のAIが動いてないみたい。準備の画面を見てね。' }
+      : e.name === 'AbortError'
+        ? { t: '考えるのに時間がかかりすぎちゃった。もう一回聞いてくれる？' }
+        : { t: 'うーん、うまく考えられなかった。もう一回聞いてくれる？' };
+async function talk(text, withScreen) {
+  text = B.str(text, 1000);
+  if (!text) return;
+  L.busy?.abort();
+  L.spoke = Date.now();
+  const no = (L.no = (L.no || 0) + 1); // a newer question replaces this one
+  const f = B.asksToKeep(text);
+  if (f && B.addTo(M.facts, f, 60)) store('memory.json', M), got('keep');
+  let mine;
+  try {
+    let shot = null,
+      name = '';
+    if (withScreen || L.watch) [shot, name] = await Promise.all([look().catch(() => null), title()]);
+    if (no !== L.no) return;
+    L.busy?.abort();
+    const p = think(B.chatMessages(S, M, log, text, shot?.jpg, name), { each: t => L.busy === mine && tell('say', { t }) });
+    mine = L.busy;
+    tell('say', { t: '', mood: 'think' });
+    const a = B.tidy(await p);
+    if (mine.signal.aborted) return;
+    if (!a) throw new Error('empty');
+    keep(true, text);
+    got('talk');
+    keep(false, a);
+    tell('say', { t: a, mood: B.moodOf(a), done: true });
+  } catch (e) {
+    if (mine?.signal.aborted) return;
+    const w = why(e);
+    tell('say', { t: w.t, mood: 'think', done: true, setup: w.setup });
+  }
+  L.spoke = Date.now();
+}
+/* now and then, on its own: a thought about what is on the screen, or an invitation */
+async function peek(now = false) {
+  const every = B.EVERY[S.chat] * 1000;
+  if (!begun || !L.watch || L.hush || L.busy || L.pull) return;
+  if (!now && (Date.now() - L.last < every || Date.now() - L.spoke < Math.min(every, 60e3))) return;
+  L.last = Date.now();
+  let mine;
+  try {
+    const [shot, name] = await Promise.all([look(), title()]);
+    if (!shot || L.busy || !L.watch || L.hush) return;
+    // nothing has moved since the last look: nobody is there, or nothing is new
+    const still = B.differ(L.small, shot.small) < 0.004;
+    L.small = shot.small;
+    if (still && !now) return tell('mood', 'sleepy');
+    const may = Date.now() > L.noInvite,
+      p = think(B.lookMessages(S, M, log, shot.jpg, name, may), { format: B.LOOK });
+    mine = L.busy;
+    const r = B.readLook(await p, may);
+    if (!r || mine.signal.aborted || !L.watch || L.hush) return;
+    const a = B.addTo(M.likes, r.like, 40),
+      b = B.addTo(M.curious, r.curious, 20);
+    if (a || b) store('memory.json', M);
+    if (!r.say || log.some(e => !e.me && e.t === r.say)) return tell('mood', r.mood);
+    keep(false, r.say);
+    L.spoke = Date.now();
+    if (r.invite) L.noInvite = Date.now() + 10 * 60e3;
+    L.invite = r.invite;
+    tell('say', { t: r.say, mood: r.mood, done: true, own: true, invite: r.invite });
+  } catch (e) {}
+}
+const quiet = on => {
+  L.hush = on;
+  if (on) {
+    L.busy?.abort();
+    tell('stop');
+  }
+  state();
+};
+const watch = on => {
+  L.watch = on;
+  L.last = Number.isFinite(B.EVERY[S.chat]) ? Date.now() - B.EVERY[S.chat] * 1000 + 20e3 : 0; // the first look after 20 seconds
+  L.small = null;
+  if (!on) L.busy?.abort();
+  state();
+};
+
+/* ---------- windows ---------- */
+const inside = (x, y) => {
+  const a = screen.getDisplayMatching({ x, y, width: W, height: H }).workArea,
+    m = (W - S.size) / 2;
+  return { x: Math.round(Math.min(a.x + a.width - W + m, Math.max(a.x - m, x))), y: Math.round(Math.min(a.y + a.height - H, Math.max(a.y - H + S.size + 90, y))) };
+};
+function make() {
+  const p = inside(...spot());
+  win = new BrowserWindow({
+    ...p, width: W, height: H, transparent: true, frame: false, resizable: false, maximizable: false, fullscreenable: false,
+    skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false, title: 'おもち', icon: path.join(__dirname, 'assets/icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false },
+  });
+  win.setAlwaysOnTop(true, 'screen-saver');
+  if (process.platform === 'win32') win.setIgnoreMouseEvents(true, { forward: true });
+  guard(win);
+  win.loadFile(path.join(__dirname, 'ui/index.html'));
+  win.on('close', e => !quitting && e.preventDefault());
+}
+function guard(w) {
+  w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  w.webContents.on('will-navigate', e => e.preventDefault());
+}
+function openSet() {
+  if (setWin && !setWin.isDestroyed()) return setWin.show(), setWin.focus();
+  setWin = new BrowserWindow({
+    width: 860, height: 740, minWidth: 560, title: 'おもち', autoHideMenuBar: true, backgroundColor: '#fff9f0', icon: path.join(__dirname, 'assets/icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true },
+  });
+  setWin.setMenu(null);
+  guard(setWin);
+  // closed before the start: nothing would be left on the screen, so the app ends too
+  setWin.on('closed', () => ((setWin = null), !begun && !quitting && app.quit()));
+  setWin.loadFile(path.join(__dirname, 'ui/settings.html'));
+}
+const start = () => {
+  begun = true;
+  win.setBounds({ ...inside(...spot()), width: W, height: H });
+  win.showInactive();
+  setWin?.hide();
+  state();
+  tell('begin');
+  got('hello');
+};
+const spot = () => {
+  const a = screen.getPrimaryDisplay().workArea;
+  return [S.x ?? a.x + a.width - W + 40, S.y ?? a.y + a.height - H];
+};
+const showIt = () => {
+  if (!begun) return openSet();
+  win.showInactive();
+  win.setBounds({ ...inside(...win.getPosition()), width: W, height: H });
+};
+const menu = () =>
+  Menu.buildFromTemplate([
+    { label: `${S.name}を出す`, click: showIt },
+    { label: '画面を見ていい', enabled: begun, type: 'checkbox', checked: L.watch, click: () => watch(!L.watch) },
+    { label: '静かにしてもらう', type: 'checkbox', checked: L.hush, click: () => quiet(!L.hush) },
+    { type: 'separator' },
+    { label: '設定・着せかえ', click: openSet },
+    { label: 'しまう', click: () => (watch(false), win.hide()) },
+    { label: '終了', click: () => app.quit() },
+  ]);
+
+app.on('second-instance', () => win && openSet());
+app.on('before-quit', () => (quitting = true));
+app.on('window-all-closed', () => {});
+app.whenReady().then(() => {
+  S = B.cleanSettings(load('settings.json'));
+  M = B.cleanMem(load('memory.json'));
+  F = B.cleanFriend(load('friend.json'));
+  make();
+  openSet();
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets/tray.png')));
+  tray.setToolTip('おもち');
+  tray.on('click', showIt);
+  state();
+  globalShortcut.register('Control+Shift+M', () => {
+    showIt();
+    if (!begun) return;
+    win.focus();
+    tell('open');
+  });
+  screen.on('display-metrics-changed', () => begun && win.isVisible() && showIt());
+  setInterval(peek, 5000);
+  if (TEST) require('./smoke.js')({ app, win, L, S: () => S, M: () => M, dir: TEST, peek, watch, quiet, start, F: () => F, openSet, setWin: () => setWin });
+});
+
+/* only the app's own two pages may ask for anything */
+const own = e => {
+  const u = e.senderFrame?.url || '';
+  return u.startsWith('file:') && (e.sender === win?.webContents || e.sender === setWin?.webContents);
+};
+const on = (k, f) => ipcMain.handle(k, (e, ...a) => (own(e) ? f(...a) : null));
+on('state', state);
+on('ready', ready);
+on('pull', () => void pull());
+on('getAI', () => shell.openExternal('https://ollama.com/download/windows'));
+on('talk', (t, scr) => talk(t, scr === true));
+on('stop', () => void L.busy?.abort());
+on('watch', v => watch(v === true));
+on('quiet', v => quiet(v === true));
+on('settings', openSet);
+on('invite', yes => {
+  const i = L.invite;
+  L.invite = null;
+  if (!i) return;
+  if (yes === true) return got('together'), void shell.openExternal(B.inviteUrl(i));
+  L.noInvite = Date.now() + 40 * 60e3;
+});
+on('save', o => {
+  if (!o || typeof o !== 'object') return;
+  if (typeof o.char === 'string') S = B.change(S, o.char);
+  else S = B.cleanSettings({ ...S, ...o, kept: S.kept, char: S.char, x: S.x, y: S.y });
+  if (!B.FREE.includes(S.hat) && !F.has.includes(S.hat)) S.hat = '';
+  store('settings.json', S);
+  state();
+});
+on('start', start);
+on('lists', () => ({ chars: B.CHARS, shop: B.SHOP, food: B.FOOD, free: B.FREE }));
+on('buy', k => {
+  if (!B.buy(F, k)) return false;
+  store('friend.json', F);
+  if (B.FOOD[k]) tell('eat', k);
+  state();
+  return true;
+});
+/* where it sits, as parts of the main display: 0…1 from left to right and from top to bottom */
+on('area', () => {
+  const a = screen.getPrimaryDisplay().workArea,
+    [x, y] = spot();
+  return { w: a.width, h: a.height, x: (x + W / 2 - a.x) / a.width, y: (y + H - a.y) / a.height };
+});
+on('place', (x, y) => {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const a = screen.getPrimaryDisplay().workArea,
+    p = inside(Math.round(a.x + x * a.width - W / 2), Math.round(a.y + y * a.height - H));
+  [S.x, S.y] = [p.x, p.y];
+  store('settings.json', S);
+  if (begun) win.setBounds({ ...p, width: W, height: H });
+});
+on('picture', async () => {
+  const r = await dialog.showOpenDialog(setWin, { properties: ['openFile'], filters: [{ name: '画像', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }] });
+  if (!r.filePaths[0]) return '';
+  if (fs.statSync(r.filePaths[0]).size > 4e6) return 'big';
+  const x = path.extname(r.filePaths[0]).slice(1).toLowerCase().replace('jpg', 'jpeg');
+  return `data:image/${x};base64,${fs.readFileSync(r.filePaths[0]).toString('base64')}`;
+});
+on('memory', () => M);
+on('forget', (k, i) => {
+  if (k === 'all') {
+    M = B.cleanMem(null);
+    log = [];
+  } else if (Array.isArray(M[k]) && Number.isInteger(i)) M[k].splice(i, 1);
+  store('memory.json', M);
+  return M;
+});
+on('mouse', over => process.platform === 'win32' && win.setIgnoreMouseEvents(over !== true, { forward: true }));
+on('move', (dx, dy) => {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+  const [x, y] = win.getPosition(),
+    p = inside(x + dx, y + dy);
+  // the size is given again each time: with a scaled display the window would otherwise grow bit by bit
+  win.setBounds({ ...p, width: W, height: H });
+  return p.x === Math.round(x + dx);
+});
+on('moved', () => {
+  [S.x, S.y] = win.getPosition();
+  store('settings.json', S);
+});

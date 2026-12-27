@@ -1,0 +1,191 @@
+'use strict';
+const $ = s => document.querySelector(s),
+  mo = $('#mo');
+let st = null,
+  mood = 'smile',
+  hideT,
+  over = null,
+  busy = false,
+  lastTouch = Date.now();
+const draw = () => {
+  const s = st.s,
+    k = [s.img ? 'i' + s.img.length + s.img.slice(-40) : s.char + s.color + s.hat + mood].join();
+  mo.style.setProperty('--s', s.size + 'px');
+  if (mo.dataset.k === k) return;
+  mo.dataset.k = k;
+  if (s.img) {
+    const i = new Image();
+    i.src = s.img;
+    i.alt = '';
+    mo.replaceChildren(i);
+  } else mo.innerHTML = mochi(s, mood); // colour and hat are checked against fixed lists before they get here
+};
+const feel = (m, back) => {
+  mood = m || 'smile';
+  if (st) draw();
+  clearTimeout(feel.t);
+  if (back) feel.t = setTimeout(() => feel('smile'), back);
+};
+function setState(o) {
+  st = o;
+  busy = o.busy;
+  $('#badge').hidden = !o.watch || o.hush;
+  const w = $('[data-a=watch]'),
+    q = $('[data-a=quiet]');
+  w.textContent = o.watch ? '画面を見てる' : '画面を見ていい';
+  w.setAttribute('aria-pressed', o.watch);
+  q.textContent = o.hush ? '静かにしてる' : '静かに';
+  q.setAttribute('aria-pressed', o.hush);
+  $('#eye').hidden = o.watch;
+  mo.title = `${o.s.name}（クリックで話す・ドラッグで動かす）`;
+  draw();
+}
+const speak = (t, m) => (st.hush ? speechSynthesis.cancel() : sound(st.s, t, m));
+function button(t, f, go) {
+  const b = document.createElement('button');
+  b.textContent = t;
+  if (go) b.className = 'go';
+  b.onclick = f;
+  $('#btns').append(b);
+}
+const shut = () => {
+  $('#bub').hidden = true;
+  mo.classList.remove('talk');
+};
+function say(o) {
+  clearTimeout(hideT);
+  $('#btns').replaceChildren();
+  $('#txt').textContent = (o.plain ? o.t : shown(st.s, o.t, o.mood || mood)) || '…';
+  $('#txt').scrollTop = 1e6;
+  $('#bub').hidden = false;
+  if (o.mood) feel(o.mood);
+  mo.classList.toggle('talk', !!o.t && !o.done);
+  if (!o.done) return;
+  speak(o.t, o.mood);
+  if (o.setup) button('準備の画面を開く', () => app.settings(), true);
+  if (o.invite) {
+    button(o.invite.where === 'youtube' ? `YouTubeで見る：${o.invite.q}` : `調べる：${o.invite.q}`, () => (app.invite(true), feel('happy', 4000), shut()), true);
+    button('今はいい', () => (app.invite(false), shut()));
+  }
+  hideT = setTimeout(() => (shut(), feel('smile'), o.invite && app.invite(false)), (o.invite || o.setup ? 25e3 : 7e3) + o.t.length * 130);
+}
+app.on('state', setState);
+app.on('say', say);
+app.on('mood', m => $('#bub').hidden && feel(m, m === 'sleepy' ? 60e3 : 8000));
+app.on('stop', () => (speechSynthesis.cancel(), clearTimeout(hideT), shut(), feel('smile')));
+app.on('open', () => ask(true));
+app.on('pt', n => {
+  const e = document.createElement('div');
+  e.className = 'pt';
+  e.textContent = `+${n}`;
+  $('#me').append(e);
+  setTimeout(() => e.remove(), 1800);
+});
+app.on('eat', () => {
+  feel('happy', 5000);
+  mo.classList.add('talk');
+  setTimeout(() => mo.classList.remove('talk'), 2200);
+  if ($('#bub').hidden) say({ t: 'もぐもぐ…おいしい！ありがとう！', mood: 'happy', done: true });
+});
+app.on('begin', () =>
+  app.ready().then(r => {
+    if (!r.up || !r.has) say({ t: `${st.s.name}だよ！おしゃべりするには、AIの準備がいるんだ。設定の画面でできるよ。`, mood: 'happy', done: true, setup: true, plain: true });
+    else say({ t: 'やっほー！クリックしたら話せるよ。', mood: 'happy', done: true });
+  }),
+);
+app.state().then(setState);
+
+/* ---------- asking ---------- */
+function ask(on) {
+  $('#ask').hidden = $('#bar').hidden = !on;
+  if (on) $('#q').focus();
+}
+$('#ask').onsubmit = e => {
+  e.preventDefault();
+  const t = $('#q').value.trim();
+  if (!t) return;
+  $('#q').value = '';
+  speechSynthesis.cancel();
+  app.talk(t, $('#eye').getAttribute('aria-pressed') === 'true');
+};
+$('#eye').onclick = e => e.target.setAttribute('aria-pressed', e.target.getAttribute('aria-pressed') !== 'true');
+$('#bar').onclick = e => {
+  const a = e.target.dataset?.a;
+  if (a === 'watch') app.watch(!st.watch);
+  else if (a === 'quiet') app.quiet(!st.hush);
+  else if (a) app.settings();
+};
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (busy) app.stop(), shut(), feel('smile');
+  else if (!$('#bub').hidden) shut(), speechSynthesis.cancel();
+  else ask(false);
+});
+
+/* ---------- touching: a press talks, pulling carries it ---------- */
+let g = null,
+  carried = 0;
+mo.onpointerdown = e => {
+  if (e.button) return;
+  mo.setPointerCapture(e.pointerId);
+  g = { x: e.screenX, y: e.screenY, far: false };
+  walk = 0;
+};
+mo.onpointermove = e => {
+  if (!g) return;
+  const dx = e.screenX - g.x,
+    dy = e.screenY - g.y;
+  if (!g.far && Math.hypot(dx, dy) < 5) return;
+  if (!g.far) mo.classList.add('drag'), feel('surprised');
+  g.far = true;
+  g.x = e.screenX;
+  g.y = e.screenY;
+  app.move(dx, dy);
+};
+mo.onpointerup = mo.onpointercancel = () => {
+  if (!g) return;
+  const far = g.far;
+  g = null;
+  mo.classList.remove('drag');
+  bounce();
+  if (far) (carried = Date.now()), app.moved(), feel('happy', 2500);
+};
+mo.onclick = () => {
+  if (Date.now() - carried < 300) return; // the end of a pull, not a press
+  ask($('#ask').hidden);
+};
+function bounce() {
+  mo.classList.remove('poke');
+  void mo.offsetWidth;
+  mo.classList.add('poke');
+  setTimeout(() => mo.classList.remove('poke'), 520);
+}
+
+/* everything but the character and its bubble lets the mouse through to what lies behind */
+addEventListener('mousemove', e => {
+  lastTouch = Date.now();
+  const v = !!g || !!document.elementFromPoint(e.clientX, e.clientY)?.closest('.hit');
+  if (v !== over) app.mouse((over = v));
+});
+
+/* ---------- a life of its own ---------- */
+let walk = 0;
+async function stroll() {
+  let d = Math.random() < 0.5 ? -1 : 1;
+  walk = 1;
+  mo.classList.add('hop');
+  for (let i = 0; i < 60 + Math.random() * 80 && walk; i++) {
+    if ((await app.move(d * 2, 0)) === false) d = -d;
+    await new Promise(r => setTimeout(r, 33));
+  }
+  walk = 0;
+  mo.classList.remove('hop');
+}
+setInterval(() => {
+  if (!st?.begun || g || walk || busy || st.hush || !$('#bub').hidden || !$('#ask').hidden || over) return;
+  const r = Math.random();
+  if (Date.now() - lastTouch > 10 * 60e3) return feel('sleepy');
+  if (r < 0.1 && st.s.walk) stroll();
+  else if (r < 0.2) feel('happy', 3000), bounce();
+  else if (r < 0.26) feel('sleepy', 15e3);
+}, 12e3);
