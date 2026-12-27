@@ -57,6 +57,7 @@ const shut = () => {
   mo.classList.remove('talk');
 };
 function say(o) {
+  $('#lis').hidden = true;
   clearTimeout(hideT);
   $('#btns').replaceChildren();
   $('#txt').textContent = (o.plain ? o.t : shown(st.s, o.t, o.mood || mood)) || '…';
@@ -67,7 +68,7 @@ function say(o) {
   if (!o.done) return;
   const heard = speak(o.t, o.mood);
   if (o.own) byVoice = false;
-  else if (byVoice && st.s.again && !o.setup) Promise.resolve(heard).then(() => byVoice && !Mic.on && $('#bub').hidden === false && talkIn(6));
+  else if (byVoice && st.s.again && !o.setup) Promise.resolve(heard).then(() => byVoice && !Mic.on && $('#bub').hidden === false && talkIn(Math.min(20, 6 + o.t.length * 0.12), true));
   if (o.setup) button('設定を開く', () => app.settings(), true);
   o.pages?.slice(0, 2).forEach((p, i) => button(`見たページ：${p}`, () => app.page(i)));
   if (o.eye) {
@@ -87,7 +88,8 @@ app.on('stop', () => ((byVoice = false), Mic.on?.stop?.(false), silence(), clear
 app.on('open', () => ask(true));
 /* ---------- by voice ---------- */
 let byVoice = false;
-async function talkIn(wait) {
+/* after: an answer still stands in the bubble. It stays there to be read until somebody really speaks */
+async function talkIn(wait, after = false) {
   if (Mic.on) return Mic.on.stop?.(true); // pressed again: that was all
   if (!st.ears.ok) return say({ t: st.ears.pct != null ? `耳をダウンロード中だよ。あと少し待ってね（${st.ears.pct}%）` : '声を聞くには、耳の準備がいるんだ。設定の「声で話しかける」でできるよ。', mood: 'think', done: true, setup: true, plain: true });
   silence();
@@ -97,30 +99,37 @@ async function talkIn(wait) {
   const m = $('#mic');
   m.setAttribute('aria-pressed', 'true');
   clearTimeout(hideT);
-  $('#btns').replaceChildren();
-  $('#txt').textContent = '聞いてるよ…';
+  const lis = $('#lis');
+  if (!after) {
+    $('#btns').replaceChildren();
+    $('#txt').textContent = '聞いてるよ…';
+    feel('smile');
+  } else lis.textContent = '続けて話せるよ…';
+  lis.hidden = !after;
   $('#bub').hidden = false;
   mo.classList.add('ear');
-  feel('smile');
   let pcm = null,
     err = '';
   try {
     pcm = await listen(wait, (v, on) => {
       mo.style.setProperty('--v', v);
-      if (on) $('#txt').textContent = 'うんうん…';
+      if (on) (after ? lis : $('#txt')).textContent = 'うんうん…';
     });
   } catch (e) {
     err = e.name === 'NotAllowedError' ? 'マイクが使えないみたい。Windowsの設定の「プライバシー」→「マイク」を見てね。' : 'マイクが見つからないよ。つながってるか見てね。';
   }
   m.setAttribute('aria-pressed', 'false');
   mo.classList.remove('ear');
+  lis.hidden = true;
   if (err) return (byVoice = false), say({ t: err, mood: 'think', done: true, plain: true });
   const t = pcm && (await app.spoken(pcm.buffer));
   if (!t) {
     byVoice = false;
-    if (wait > 6) return say({ t: 'あれ、聞こえなかったよ。もう一回言って？', mood: 'think', done: true, plain: true });
-    return shut();
+    if (!after) return say({ t: 'あれ、聞こえなかったよ。もう一回言って？', mood: 'think', done: true, plain: true });
+    hideT = setTimeout(() => (shut(), feel('smile')), 5000);
+    return;
   }
+  $('#btns').replaceChildren();
   $('#txt').textContent = `「${t}」`;
   app.talk(t, $('#eye').getAttribute('aria-pressed') === 'true');
 }
