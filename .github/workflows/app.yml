@@ -1,0 +1,90 @@
+# 組み立てて、本物の Windows で試してから配る
+name: app
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['index.html', 'README.md']
+permissions:
+  contents: write
+concurrency: app
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq nsis && npm ci && npm test
+      - run: |
+          VER=9.9.9 bash build.sh -c.extraMetadata.version=9.9.9 && mkdir -p out/next && mv dist/omochi-setup.exe dist/latest.yml out/next/
+          bash build.sh && mkdir -p out/real && mv dist/omochi-setup.exe dist/latest.yml out/real/
+      - uses: actions/upload-artifact@v4
+        with: { name: out, path: out, compression-level: 0, retention-days: 3 }
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: out, path: out }
+      - name: every button, with a stand-in for the AI
+        id: smoke
+        continue-on-error: true
+        run: |
+          $o = "$env:RUNNER_TEMP\smoke"; New-Item -ItemType Directory -Force $o | Out-Null
+          $f = Start-Process -PassThru -WindowStyle Hidden node -ArgumentList 'test/fake-ollama.mjs'
+          $p = Start-Process -PassThru -FilePath 'node_modules\electron\dist\electron.exe' -ArgumentList '.', "--test=$o", '--api=http://127.0.0.1:11555', '--wiki=http://127.0.0.1:11555/web' -RedirectStandardOutput "$o\log.txt" -RedirectStandardError "$o\err.txt"
+          if (-not $p.WaitForExit(150000)) { $p.Kill() }
+          Stop-Process -Id $f.Id -Force
+          $r = Get-Content "$o\report.json" -Raw -Encoding utf8
+          if ($r -match 'FAIL' -or $r -notmatch 'PASS done') { exit 1 }
+      - name: install, update, repair
+        id: setup
+        continue-on-error: true
+        run: |
+          $o = "$env:RUNNER_TEMP\smoke"; $inst = "$env:LOCALAPPDATA\Programs\omochi"; $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
+          function Main { @(Get-CimInstance Win32_Process -Filter "Name='omochi.exe'" | Where-Object { $_.CommandLine -notmatch '--type=' }) }
+          function Ver { (Get-Item "$inst\omochi.exe" -ErrorAction SilentlyContinue).VersionInfo.ProductVersion }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($n) { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$o\$n.png") }
+          $r = [ordered]@{}
+          $i = Start-Process -PassThru out\real\omochi-setup.exe; $null = $i.WaitForExit(240000); Start-Sleep 12
+          $r.installed = Ver; $r.opened = (Main).Count; Shot 'installed'
+          $r.shortcut = Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'もっちゃん.lnk')
+          Get-Process omochi -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          $s = Start-Process -PassThru -WindowStyle Hidden python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '--directory', (Resolve-Path out\next).Path
+          Set-Content -Encoding ascii "$inst\resources\app-update.yml" "provider: generic`nurl: http://127.0.0.1:8123`nupdaterCacheDirName: mocchan-updater"
+          Start-Sleep 2; Start-Process "$inst\omochi.exe" -ArgumentList '--update-now'
+          for ($n = 0; $n -lt 60; $n++) { Start-Sleep 4; if ((Ver) -like '9.9.9*') { break } }
+          Start-Sleep 15; $r.updated = Ver; $r.reopened = (Main).Count; $r.noteLeft = "$((Get-ItemProperty $run -ErrorAction SilentlyContinue).MocchanRepair)"
+          Get-Process omochi -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          $c = (Get-ChildItem "$env:LOCALAPPDATA\mocchan-updater" -Recurse -Filter *.exe | Select-Object -First 1).FullName; $r.cached = $c
+          Remove-Item "$inst\*" -Recurse -Force
+          if ($c) { Start-Process $c -ArgumentList '/S'; for ($n = 0; $n -lt 40; $n++) { Start-Sleep 4; if ((Main).Count) { break } } }
+          $r.repaired = (Main).Count
+          Get-Process omochi -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          Start-Process "$inst\uninstall.exe" -ArgumentList '/S'; Start-Sleep 15; $r.gone = -not (Test-Path "$inst\omochi.exe")
+          Stop-Process -Id $s.Id -Force
+          $r | ConvertTo-Json | Set-Content -Encoding utf8 "$o\setup.json"
+          if (-not $r.installed -or $r.opened -ne 1 -or -not $r.shortcut -or $r.updated -notlike '9.9.9*' -or $r.reopened -ne 1 -or $r.noteLeft -or $r.repaired -ne 1 -or -not $r.gone) { exit 1 }
+      - name: leave the results where they can be read
+        if: always()
+        run: |
+          $o = "$env:RUNNER_TEMP\smoke"; New-Item -ItemType Directory -Force $o | Out-Null
+          Remove-Item -Recurse -Force "$o\user" -ErrorAction SilentlyContinue
+          "$env:GITHUB_SHA smoke:${{ steps.smoke.outcome }} setup:${{ steps.setup.outcome }}" | Set-Content -Encoding utf8 "$o\sha.txt"
+          cd $o; git init -q -b ci-report; git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Test results"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-report
+      - name: hand it out
+        if: steps.smoke.outcome == 'success' && steps.setup.outcome == 'success' && contains(github.event.head_commit.message, '[release]')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          gh release create "v$v" out\real\omochi-setup.exe out\real\latest.yml --title "もっちゃん $v" --notes "omochi-setup.exe をダウンロードして開いてください。「WindowsによってPCが保護されました」と出たら、詳細情報→実行 を押します。"

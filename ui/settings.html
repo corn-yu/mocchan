@@ -2,7 +2,7 @@
 <title>もっちゃん</title><link rel="stylesheet" href="settings.css">
 <header><div id="desk" title="ドラッグで、出てくる場所を決める"><div id="who" tabindex="0" role="img" aria-label="キャラクター。矢印キーでも動かせます"></div></div>
 <div id="side"><div id="nm"></div><div id="fr"></div><button id="start" class="go">スタート</button><p id="hint" class="mute">画面の絵の中でキャラをドラッグすると、出てくる場所が決まります。</p></div></header>
-<main><section id="prep"><h2>おしゃべりの準備</h2><div id="steps"></div></section>
+<main><div id="upd" hidden><b></b><button class="go">更新する</button></div><section id="prep"><h2>おしゃべりの準備</h2><div id="steps"></div></section>
 <section><h2>キャラを選ぶ</h2><div id="chars"></div>
 <label class="lab">大きさ<input id="size" type="range" min="56" max="180"></label>
 <div class="lab">色</div><div id="colors" class="row"></div><div class="lab">飾り</div><div id="hats" class="row"></div>
@@ -14,5 +14,5 @@
 <section><h2>性格</h2><div class="lab">ノリ</div><div id="joke" class="row"></div><label class="lab">名前<input id="name" maxlength="12"></label><label class="lab">性格<textarea id="nature" rows="2" maxlength="300"></textarea></label><label class="lab">話し方<textarea id="talk" rows="2" maxlength="200"></textarea></label></section>
 <section><h2>おやつ</h2><div id="food" class="row"></div><p class="mute">なかよしポイントは、話したり、誘いにのって一緒に見たりするとたまります。1日60までです。休んでも減りません。</p></section>
 <section><h2>覚えていること</h2><div id="mem"></div><button id="all">全部忘れてもらう</button></section>
-<section><h2>安心のために</h2><p class="mute">画面を見るのは「画面を見ていい」がONのときと、「画面も」をつけて質問したときだけです。画面の画像は保存せず、このパソコンの中のAIだけが見ます。覚えたことも、このパソコンの中だけにあります。</p><p class="mute">「もち」の声は、HTS Voice "Mei"（© 2009-2013 名古屋工業大学、CC BY 3.0）を加工して作りました。</p></section></main>
+<section><h2>安心のために</h2><p class="mute">画面を見るのは「画面を見ていい」がONのときと、「画面も」をつけて質問したときだけです。画面の画像は保存せず、このパソコンの中のAIだけが見ます。覚えたことも、このパソコンの中だけにあります。</p><p class="mute">「もち」の声は、HTS Voice "Mei"（© 2009-2013 名古屋工業大学、CC BY 3.0）を加工して作りました。</p><p class="mute" id="ver"></p></section></main>
 <script src="mochi.js"></script><script src="voice.js"></script><script src="settings.js"></script></html>

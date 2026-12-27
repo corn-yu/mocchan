@@ -50,6 +50,13 @@ function show(o) {
   f = o.f;
   portrait($('#who'), s);
   place();
+  const u = o.upd;
+  $('#upd').hidden = !u;
+  if (u) {
+    $('#upd b').textContent = u.err ? 'うまく更新できませんでした。ネットを確かめて、もう一度押してください。' : u.pct == null ? `新しい版 ${u.v} があります` : u.pct < 100 ? `ダウンロードしています… ${u.pct}%` : '入れ替えています。自動で開き直すまで、パソコンを切らないでください。';
+    $('#upd button').hidden = u.pct != null && !u.err;
+  }
+  $('#ver').textContent = 'もっちゃん ' + o.ver;
   $('#nm').textContent = s.name;
   $('#fr').textContent = `なかよしLv.${f.lv}　${f.pt}pt`;
   $('#start').textContent = o.begun ? '閉じて戻る' : 'スタート';
@@ -104,6 +111,7 @@ $('#try').onclick = () => {
   $('#noV').hidden = s.voice !== 'win' || localVoices().length > 0;
   sound(s, 'やっほー！いっしょに遊ぼう！', 'happy');
 };
+$('#upd button').onclick = () => app.update();
 $('#start').onclick = () => app.start();
 {
   let on = false;

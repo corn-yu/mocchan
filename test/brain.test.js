@@ -1,4 +1,4 @@
-const t = require('node:test'), a = require('node:assert'), B = require('./brain.js');
+const t = require('node:test'), a = require('node:assert'), B = require('../brain.js');
 const S = B.cleanSettings(null), M = B.cleanMem(null);
 t('settings from a broken or hostile file', () => {
   const o = B.cleanSettings({ name: '', color: '"><img onerror=1>', hat: '__proto__', size: 1e9, img: 'https://x/y.png', chat: 'constructor', model: '../x y', x: 'a' });

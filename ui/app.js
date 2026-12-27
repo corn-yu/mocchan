@@ -27,6 +27,7 @@ const feel = (m, back) => {
   if (back) feel.t = setTimeout(() => feel('smile'), back);
 };
 function setState(o) {
+  if (o.upd && !st?.upd && o.begun && !o.hush && $('#bub').hidden) setTimeout(() => $('#bub').hidden && say({ t: '新しいもっちゃんが出たみたい！設定の画面から更新できるよ。', mood: 'happy', done: true, setup: true, plain: true }), 500);
   st = o;
   busy = o.busy;
   $('#badge').hidden = !o.watch || o.hush;
@@ -62,7 +63,7 @@ function say(o) {
   mo.classList.toggle('talk', !!o.t && !o.done);
   if (!o.done) return;
   speak(o.t, o.mood);
-  if (o.setup) button('準備の画面を開く', () => app.settings(), true);
+  if (o.setup) button('設定を開く', () => app.settings(), true);
   o.pages?.slice(0, 2).forEach((p, i) => button(`見たページ：${p}`, () => app.page(i)));
   if (o.invite) {
     button(o.invite.where === 'youtube' ? `YouTubeで見る：${o.invite.q}` : `調べる：${o.invite.q}`, () => (app.invite(true), feel('happy', 4000), shut()), true);

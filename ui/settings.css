@@ -12,3 +12,4 @@ header{position:sticky;top:0;z-index:2;display:flex;gap:20px;align-items:center;
 .up{margin-top:12px}.row button.need{background:#f3ece4;color:#7a6660}.pr{font-size:12px;margin-left:6px;background:#ffe39b;color:#6a3d0c;border-radius:99px;padding:0 7px}
 @media(max-width:700px){#desk{width:240px;height:135px}#chars{grid-template-columns:repeat(3,1fr)}}
 .warn{background:#ffe39b;border-radius:12px;padding:8px 14px;margin:10px 0}
+#upd{display:flex;gap:12px;align-items:center;justify-content:space-between;background:#ffe39b;border-radius:12px;padding:10px 14px;margin-bottom:18px}

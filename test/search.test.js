@@ -1,4 +1,4 @@
-const t = require('node:test'), a = require('node:assert'), http = require('node:http'), { search, pages } = require('./search.js');
+const t = require('node:test'), a = require('node:assert'), http = require('node:http'), { search, pages } = require('../search.js');
 const P = { url: 'https://a.jp/x', title: 'A', description: 'あ', snippets: ['い', 'う'] };
 t('finds results wherever they lie', () => {
   a.deepEqual(pages({ structuredContent: { results: { web: [P] } } }), [{ url: 'https://a.jp/x', title: 'A', text: 'い う' }]);

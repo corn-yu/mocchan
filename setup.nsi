@@ -32,6 +32,7 @@ Section
   Sleep 700
   SetOutPath "$INSTDIR"
   File /r "dist/win-unpacked/*.*"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\RunOnce" "MocchanRepair"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   Delete "$DESKTOP\おもち.lnk" ; its name in 0.1.0
   Delete "$SMPROGRAMS\おもち.lnk"

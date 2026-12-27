@@ -4,7 +4,8 @@ const fs = require('node:fs'),
   path = require('node:path'),
   { execFile } = require('node:child_process');
 const B = require('./brain.js'),
-  { search } = require('./search.js');
+  { search } = require('./search.js'),
+  U = require('./update.js');
 
 const arg = k => process.argv.find(a => a.startsWith(k))?.slice(k.length) || '';
 const TEST = app.isPackaged ? '' : arg('--test=');
@@ -36,7 +37,7 @@ let S, M, F, begun = false, log = [];
 const L = { watch: false, hush: false, busy: null, last: 0, spoke: 0, noInvite: 0, small: null, gpu: null, pull: null };
 const tell = (k, v) => win && !win.isDestroyed() && win.webContents.send(k, v);
 const state = () => {
-  const o = { s: S, watch: L.watch, hush: L.hush, busy: !!L.busy, begun, f: { ...F, lv: B.level(F) } };
+  const o = { s: S, watch: L.watch, hush: L.hush, busy: !!L.busy, upd: L.upd || null, ver: app.getVersion(), begun, f: { ...F, lv: B.level(F) } };
   tell('state', o);
   if (setWin && !setWin.isDestroyed()) setWin.webContents.send('state', o);
   tray?.setContextMenu(menu());
@@ -398,7 +399,11 @@ app.whenReady().then(() => {
   });
   screen.on('display-metrics-changed', () => begun && win.isVisible() && showIt());
   setInterval(peek, 5000);
-  if (TEST) require('./smoke.js')({ app, win, L, S: () => S, M: () => M, dir: TEST, peek, watch, quiet, start, F: () => F, openSet, setWin: () => setWin });
+  if (app.isPackaged) U.start(o => {
+    L.upd = o;
+    state();
+  }, process.argv.includes('--update-now'));
+  if (TEST) require('./test/smoke.js')({ app, win, L, S: () => S, M: () => M, dir: TEST, peek, watch, quiet, start, F: () => F, openSet, setWin: () => setWin });
 });
 
 /* only the app's own two pages may ask for anything */
@@ -436,6 +441,7 @@ on('save', o => {
   state();
 });
 on('start', start);
+on('update', () => U.now());
 on('lists', () => ({ chars: B.CHARS, shop: B.SHOP, food: B.FOOD, free: B.FREE }));
 on('buy', k => {
   if (!B.buy(F, k)) return false;

@@ -1,0 +1,10 @@
+もっちゃん
+キャラクターの絵、名前、プログラムの権利は、作者にあります。
+
+「もち」の声：HTS Voice "Mei"
+Copyright (c) 2009-2013 Nagoya Institute of Technology, Department of Computer Science
+Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/)
+声の高さ・長さ・音色を変えて使っています。
+
+Electron (MIT) と electron-updater (MIT) を使っています。
+AI（Ollama と、その中のAI）は、このアプリに入っていません。使う人が自分でダウンロードします。

@@ -1,8 +1,8 @@
 /* run by hand and in tests only, never packed into the app */
-const fs = require('node:fs');
+const fs = require('node:fs'), T = require('node:os').tmpdir().replaceAll('\\', '/');
 module.exports = async ({ app, win, L, S, M, dir, peek, watch, quiet, start, F, openSet, setWin }) => {
   const zz = ms => new Promise(r => setTimeout(r, ms)), js = c => win.webContents.executeJavaScript(c, true), out = [];
-  const ok = (n, c) => { out.push((c ? 'PASS ' : 'FAIL ') + n); console.log('>>', out.at(-1)); };
+  const ok = (n, c) => { out.push((c ? 'PASS ' : 'FAIL ') + n); console.log('>>', out.at(-1)); fs.writeFileSync(dir + '/report.json', JSON.stringify(out, null, 1)); };
   const shot = async (n, w = win) => { for (let i = 0; i < 5; i++) try { return void await shot0(n, w); } catch (e) { await zz(500); } console.log('>> no picture', n); };
   const shot0 = async (n, w) => fs.writeFileSync(`${dir}/${n}.png`, (await w.webContents.capturePage()).toPNG());
   const until = async (f, n = 60) => { for (let i = 0; i < n; i++) { if (await f()) return true; await zz(100); } return false; };
@@ -19,20 +19,20 @@ module.exports = async ({ app, win, L, S, M, dir, peek, watch, quiet, start, F, 
     ok('put where it was set', await sj("app.area().then(a=>Math.abs(a.x-.3)<.02&&Math.abs(a.y-.9)<.02)")); ok('greeting points', F().pt === 20);
     await js("document.querySelector('#mo').click()"); await zz(600); ok('a press opens the box', !(await js("document.querySelector('#ask').hidden")));
     const say = async (t, e) => js(`document.querySelector('#eye').setAttribute('aria-pressed','${!!e}');document.querySelector('#q').value=${JSON.stringify(t)};document.querySelector('#ask').requestSubmit()`);
-    const last = () => JSON.parse(fs.readFileSync('/tmp/seen.json', 'utf8')).at(-1);
+    const last = () => JSON.parse(fs.readFileSync(T + '/seen.json', 'utf8')).at(-1);
     await say('これなに？'); ok('answers', await until(() => js("document.querySelector('#txt').textContent.endsWith('思うな。')"))); ok('no picture unasked', last().img === false && last().think === false); await zz(200); await shot('4-answer');
     await say('画面のこれは？', true); ok('picture when asked', await until(() => last().img && last().img)); await zz(1500);
     await say('ぼくは猫が好きって覚えて'); await zz(1500); ok('remembers', M().facts[0] === 'ぼくは猫が好き');
     await say('遅い'); await zz(900); await say('次の質問'); await until(() => !L.busy); await zz(300); ok('newer question wins', (await js("document.querySelector('#txt').textContent")).endsWith('思うな。'));
-    await say('のんびり'); await zz(6300); ok('says why it takes long', /（[56]秒）/.test(await js("document.querySelector('#txt').textContent"))); await until(() => !L.busy); await zz(300); ok('then the answer', (await js("document.querySelector('#txt').textContent")).endsWith('思うな。')); ok('woken at the start', fs.readFileSync('/tmp/wake.txt', 'utf8').startsWith('20m'));
+    await say('のんびり'); await zz(6300); ok('says why it takes long', /（[56]秒）/.test(await js("document.querySelector('#txt').textContent"))); await until(() => !L.busy); await zz(300); ok('then the answer', (await js("document.querySelector('#txt').textContent")).endsWith('思うな。')); ok('woken at the start', fs.readFileSync(T + '/wake.txt', 'utf8').startsWith('20m'));
     await js("window.__h=[];new MutationObserver(()=>__h.push(document.querySelector('#txt').textContent)).observe(document.querySelector('#txt'),{childList:true})"); await say('中国'); await zz(300); await until(() => !L.busy); await zz(1500); await until(() => !L.busy); await zz(300); ok('no Chinese, said again', (await js("document.querySelector('#txt').textContent")).endsWith('思うな。') && !(await js("__h.join('')")).includes('读'));
     await say('黒曜石ってなに？'); await until(() => js("!!document.querySelector('#btns button')"), 60); await zz(200); ok('looks it up', last().wiki === true); await shot('4b-wiki'); await js("document.querySelector('#btns button').click()"); await zz(200); ok('shows the page', opened.pop() === 'https://mc.example/obsidian');
     await say('長い'); await until(() => !L.busy, 90); await zz(200); await shot('5-long'); ok('long answer stays inside', await js("document.querySelector('#bub').getBoundingClientRect().top>=0"));
-    const n0 = JSON.parse(fs.readFileSync('/tmp/seen.json')).length; await peek(true); ok('never looks while off', JSON.parse(fs.readFileSync('/tmp/seen.json')).length === n0);
+    const n0 = JSON.parse(fs.readFileSync(T + '/seen.json')).length; await peek(true); ok('never looks while off', JSON.parse(fs.readFileSync(T + '/seen.json')).length === n0);
     watch(true); await peek(true); await zz(500); await shot('6-invite'); ok('invites', await js("document.querySelectorAll('#btns button').length===2")); ok('nothing opened by itself', opened.length === 0); ok('likes grow', M().likes[0] === 'お城');
     await js("document.querySelector('#btns .go').click()"); await zz(200); ok('opens after yes', opened.length === 1 && opened[0].startsWith('https://www.youtube.com/results?search_query='));
     await js("app.invite(true)"); ok('only once', opened.length === 1);
-    quiet(true); const n1 = JSON.parse(fs.readFileSync('/tmp/seen.json')).length; await peek(true); ok('quiet means quiet', JSON.parse(fs.readFileSync('/tmp/seen.json')).length === n1 && await js("document.querySelector('#bub').hidden")); quiet(false); watch(false);
+    quiet(true); const n1 = JSON.parse(fs.readFileSync(T + '/seen.json')).length; await peek(true); ok('quiet means quiet', JSON.parse(fs.readFileSync(T + '/seen.json')).length === n1 && await js("document.querySelector('#bub').hidden")); quiet(false); watch(false);
     openSet(); await zz(500); ok('comes back', sw.isVisible());
     const heard = await sj(`(async()=>{const r=[];for(const k of ['chibi','puni','fuwa','ko'])for(const w of Object.keys(SPELT)){const a=new Audio('voice/'+k+'-'+w+'.mp3');await new Promise((y,n)=>{a.oncanplaythrough=y;a.onerror=()=>n(new Error(k+w))});r.push(a.duration)}return r.length+' '+(Math.min(...r)>.2)})()`); ok('all 40 sounds load', heard === '40 true');
     ok('one after another, and stops', await sj(`(async()=>{let n=0;const P=Audio.prototype.play||HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){n++;return P.call(this)};sound({...s,voice:'mochi',vol:50},'あ'.repeat(60),'happy');await new Promise(r=>setTimeout(r,2600));const a=n;sound({...s,voice:'mochi',vol:50},'あ'.repeat(90),'happy');await new Promise(r=>setTimeout(r,200));silence();await new Promise(r=>setTimeout(r,1200));return a===3&&n===4||a+'/'+n})()`) === true);
@@ -41,6 +41,7 @@ module.exports = async ({ app, win, L, S, M, dir, peek, watch, quiet, start, F, 
     ok('dressed at once', S().hat === 'mikan' && await js("document.querySelector('#mo').dataset.k.includes('#ffd9e2mikan')")); await shot('8-dressed');
     const o0 = F().pt; await sj("app.buy('tea')"); ok('snack', F().pt === o0 - 3); await sj("document.querySelectorAll('#chars button')[1].click()"); await zz(400); ok('another character', S().name === 'にゃもち' && S().hat === ''); await sj('scrollTo(0,0)'); await zz(200); await shot('9-cat', sw); ok('not for free', await sj("app.save({hat:'crown'}).then(()=>app.state()).then(o=>o.s.hat===''||'got '+o.s.hat)") === true);
     const p0 = win.getPosition(); await js("app.move(-60,-40)"); const p1 = win.getPosition(); ok('can be carried', p1[0] === p0[0] - 60 && p1[1] === p0[1] - 40); await js("app.move(-99999,-99999)"); ok('never leaves the screen', win.getPosition()[0] > -300 && win.getPosition()[1] > -480); ok('size kept', win.getBounds().width === 380);
-  } catch (e) { console.log('>> FAIL', e.stack); }
+  } catch (e) { ok(String(e.stack), false); }
+  ok('done', true);
   app.exit(out.some(l => l.startsWith('FAIL')) ? 1 : 0);
 };

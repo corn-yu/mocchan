@@ -1,19 +1,56 @@
 {
   "name": "mochi-friend",
   "productName": "もっちゃん",
-  "version": "0.2.1",
+  "version": "1.0.0",
   "description": "画面を見て話す、ちっちゃいお餅",
   "author": "mochi-friend",
   "private": true,
   "main": "main.js",
-  "scripts": { "start": "electron .", "test": "node --test", "build": "electron-builder --win --x64 --publish never" },
-  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/brain.test.js test/search.test.js",
+    "build": "bash build.sh"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
   "build": {
     "appId": "local.mochi-friend",
-    "directories": { "output": "dist" },
-    "files": ["main.js", "brain.js", "search.js", "preload.js", "ui/**", "assets/**", "package.json"],
-    "electronLanguages": ["ja", "en-US"],
-    "win": { "target": "nsis", "icon": "assets/icon.ico", "executableName": "omochi" },
-    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": "always", "shortcutName": "もっちゃん", "artifactName": "omochi-setup.${ext}", "language": "1041", "deleteAppDataOnUninstall": false }
-  }
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "brain.js",
+      "search.js",
+      "preload.js",
+      "update.js",
+      "ui/**",
+      "assets/**",
+      "package.json",
+      "!test/**",
+      "NOTICES.txt"
+    ],
+    "electronLanguages": [
+      "ja",
+      "en-US"
+    ],
+    "win": {
+      "target": "dir",
+      "icon": "assets/icon.ico",
+      "executableName": "omochi"
+    },
+    "extraResources": [
+      {
+        "from": "app-update.yml",
+        "to": "app-update.yml"
+      }
+    ],
+    "publish": null
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "homepage": "https://corn-yu.github.io/mocchan/"
 }
