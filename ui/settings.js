@@ -4,6 +4,8 @@ const el = (t, x, c) => Object.assign(document.createElement(t), { textContent: 
 const COLORS = { '#ffffff': '白', '#ffd9e2': '桜', '#cfe3b4': 'よもぎ', '#f0d9a8': 'きなこ', '#d9d0ee': 'むらさきいも', '#cfe7f5': 'ソーダ' },
   HAT = { '': 'なし', leaf: '葉っぱ', ribbon: 'リボン', cap: 'ぼうし', mikan: 'みかん' },
   VOICE = { none: '声なし', mochi: '「もち」だけ', win: 'ことばを話す' },
+  KIND = { chibi: 'ちび', puni: 'ぷに', fuwa: 'ふわ', ko: 'こつぶ' },
+  JOKE = { fun: 'ふざける', normal: 'ふつう', calm: 'まじめ' },
   CHAT = { never: '話しかけない', quiet: '静か', normal: 'ふつう', much: 'おしゃべり' };
 let s = null,
   f = null,
@@ -81,7 +83,13 @@ function show(o) {
     }),
   );
   pick('#voice', VOICE, 'voice');
+  pick('#kind', KIND, 'kind');
+  // hear at once what was chosen
+  for (const b of $('#kind').children) b.addEventListener('click', () => sound({ ...s, kind: Object.keys(KIND).find(k => KIND[k] === b.textContent) }, 'やっほー！', 'happy'));
   pick('#chat', CHAT, 'chat');
+  pick('#joke', JOKE, 'joke');
+  $('#kindBox').hidden = s.voice !== 'mochi';
+  $('#speedBox').hidden = s.voice !== 'win';
   $('#vx').hidden = s.voice === 'none';
   $('#wordsBox').hidden = s.voice !== 'mochi';
   $('#noimg').hidden = !s.img;
@@ -93,7 +101,7 @@ for (const k of ['name', 'nature', 'talk']) $('#' + k).onchange = e => save({ [k
 for (const k of ['size', 'vol', 'pitch', 'speed']) $('#' + k).oninput = e => save({ [k]: +e.target.value });
 for (const k of ['words', 'walk']) $('#' + k).onchange = e => save({ [k]: e.target.checked });
 $('#try').onclick = () => {
-  $('#noV').hidden = localVoices().length > 0;
+  $('#noV').hidden = s.voice !== 'win' || localVoices().length > 0;
   sound(s, 'やっほー！いっしょに遊ぼう！', 'happy');
 };
 $('#start').onclick = () => app.start();
@@ -154,6 +162,7 @@ function mem(m) {
 $('#all').onclick = async () => confirm('覚えたことを全部消します。いいですか？') && mem(await app.forget('all'));
 /* ---------- what is still missing before it can talk ---------- */
 async function prep(p) {
+  if (document.hidden) return;
   const r = await app.ready(),
     q = p || r.pull,
     b = $('#steps'),
@@ -161,12 +170,13 @@ async function prep(p) {
   out.push(el('p', r.gpu.name ? `グラボ：${r.gpu.name}（${Math.round(r.gpu.mb / 1024)}GB）` : 'NVIDIAのグラボは見つかりませんでした。返事が遅くなるかもしれません。', 'mute'));
   const l = el('div', '', 'row');
   for (const m of r.models) {
-    const x = el('button', `${m.note}　${m.gb}GB${m.id === r.best ? '（おすすめ）' : ''}`, r.want === m.id ? 'on' : '');
+    const x = el('button', `${m.note}　${m.gb}GB${m.id === r.best ? '（おすすめ）' : m.fits ? '' : '（このパソコンでは遅い）'}`, r.want === m.id ? 'on' : '');
     x.disabled = !!q && !q.err && !q.done;
     x.onclick = async () => (await save({ model: m.id === r.best ? '' : m.id }), prep());
     l.append(x);
   }
   out.push(l);
+  if (r.models.some(m => m.id === r.want && !m.fits)) out.push(el('p', '選んでいるAIは、グラボに入りきりません。返事に1分以上かかることがあります。「おすすめ」がいちばん快適です。', 'warn'));
   if (!r.up) {
     const x = el('button', '1. Ollamaのページを開く', 'go');
     x.onclick = () => app.getAI();

@@ -5,7 +5,7 @@ Name "もっちゃん"
 OutFile "dist/omochi-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\omochi"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
+SetCompressor /SOLID zlib
 ShowInstDetails nevershow
 AutoCloseWindow true
 VIProductVersion "${VER}.0"

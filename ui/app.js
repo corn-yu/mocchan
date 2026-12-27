@@ -40,7 +40,7 @@ function setState(o) {
   mo.title = `${o.s.name}（クリックで話す・ドラッグで動かす）`;
   draw();
 }
-const speak = (t, m) => (st.hush ? speechSynthesis.cancel() : sound(st.s, t, m));
+const speak = (t, m) => (st.hush ? silence() : sound(st.s, t, m));
 function button(t, f, go) {
   const b = document.createElement('button');
   b.textContent = t;
@@ -72,7 +72,7 @@ function say(o) {
 app.on('state', setState);
 app.on('say', say);
 app.on('mood', m => $('#bub').hidden && feel(m, m === 'sleepy' ? 60e3 : 8000));
-app.on('stop', () => (speechSynthesis.cancel(), clearTimeout(hideT), shut(), feel('smile')));
+app.on('stop', () => (silence(), clearTimeout(hideT), shut(), feel('smile')));
 app.on('open', () => ask(true));
 app.on('pt', n => {
   const e = document.createElement('div');
@@ -105,7 +105,7 @@ $('#ask').onsubmit = e => {
   const t = $('#q').value.trim();
   if (!t) return;
   $('#q').value = '';
-  speechSynthesis.cancel();
+  silence();
   app.talk(t, $('#eye').getAttribute('aria-pressed') === 'true');
 };
 $('#eye').onclick = e => e.target.setAttribute('aria-pressed', e.target.getAttribute('aria-pressed') !== 'true');
@@ -118,7 +118,7 @@ $('#bar').onclick = e => {
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (busy) app.stop(), shut(), feel('smile');
-  else if (!$('#bub').hidden) shut(), speechSynthesis.cancel();
+  else if (!$('#bub').hidden) shut(), silence();
   else ask(false);
 });
 

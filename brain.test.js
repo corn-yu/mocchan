@@ -26,3 +26,5 @@ t('points', () => {
   a.equal(B.buy(f, 'crown'), false); a.equal(B.buy(f, 'phones'), true); a.equal(f.pt, 40); a.equal(B.buy(f, 'phones'), false); a.equal(B.buy(f, 'constructor'), false); a.equal(f.all, 80);
 });
 t('the first name moves on, a chosen one stays', () => { a.equal(B.cleanSettings({ name: 'おもち' }).name, 'もっちゃん'); a.equal(B.cleanSettings({ name: 'しろ' }).name, 'しろ'); });
+t('what is too big for the card is said so', () => { a.equal(B.fits(6.6, 6144), false); a.equal(B.fits(3.4, 6144), true); a.equal(B.fits(6.6, 8188), false); a.equal(B.fits(6.6, 12282), true); });
+t('jokes', () => { const n = o => B.chatMessages(B.cleanSettings(o), M, [], 'x').length; a.equal(n({}), 10); a.equal(n({ joke: 'calm' }), 2); a.equal(n({ talk: '関西弁' }), 2); a.ok(!B.persona(S, M).includes('undefined')); });

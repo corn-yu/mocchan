@@ -70,7 +70,7 @@ function gpu() {
 async function ready() {
   const g = await gpu(),
     want = S.model || B.pickModel(g.mb);
-  const o = { gpu: g, want, best: B.pickModel(g.mb), models: B.MODELS, up: false, has: false, pull: L.pull };
+  const o = { gpu: g, want, best: B.pickModel(g.mb), models: B.MODELS.map(m => ({ ...m, fits: B.fits(m.gb, g.mb) })), up: false, has: false, pull: L.pull };
   try {
     const r = await (await ask('/api/tags', null, 3000)).json();
     o.up = true;
@@ -112,12 +112,24 @@ async function pull() {
     say({ pct: 0, err: String(e.message).slice(0, 200) });
   }
 }
+const KEEP = '20m';
+/* The model is fetched into the card before the first question, not during it. */
+async function wake(on = true) {
+  try {
+    if (!on) await ask('/api/generate', { model: S.model || B.pickModel((await gpu()).mb), keep_alive: 0 }, 10e3);
+    else if ((await ready()).has) {
+      L.waking = true;
+      await ask('/api/generate', { model: S.model || B.pickModel((await gpu()).mb), keep_alive: KEEP, options: { num_ctx: 4096 } }, 180e3);
+    }
+  } catch (e) {}
+  L.waking = false;
+}
 async function think(messages, opt = {}) {
   const c = new AbortController();
   L.busy = c;
   state();
   const model = S.model || B.pickModel((await gpu()).mb);
-  const body = { model, messages, think: false, stream: !!opt.each, keep_alive: '5m', options: { num_ctx: 4096, temperature: 0.8, num_predict: opt.format ? 300 : 260 } };
+  const body = { model, messages, think: false, stream: !!opt.each, keep_alive: KEEP, options: { num_ctx: 4096, temperature: S.joke === 'fun' ? 1 : 0.8, repeat_penalty: 1.1, num_predict: opt.format ? 300 : 260 } };
   if (opt.format) body.format = opt.format;
   try {
     const r = await ask('/api/chat', body, opt.ms || 180e3, c.signal);
@@ -190,16 +202,23 @@ async function talk(text, withScreen) {
   const no = (L.no = (L.no || 0) + 1); // a newer question replaces this one
   const f = B.asksToKeep(text);
   if (f && B.addTo(M.facts, f, 60)) store('memory.json', M), got('keep');
-  let mine;
+  let mine,
+    started = false;
   try {
     let shot = null,
       name = '';
     if (withScreen || L.watch) [shot, name] = await Promise.all([look().catch(() => null), title()]);
     if (no !== L.no) return;
     L.busy?.abort();
-    const p = think(B.chatMessages(S, M, log, text, shot?.jpg, name), { each: t => L.busy === mine && tell('say', { t }) });
+    const p = think(B.chatMessages(S, M, log, text, shot?.jpg, name), { each: t => ((started ||= !!t), L.busy === mine && t && tell('say', { t })) });
     mine = L.busy;
     tell('say', { t: '', mood: 'think' });
+    const t0 = Date.now(),
+      slow = setInterval(() => {
+        if (L.busy !== mine || started) return clearInterval(slow);
+        const n = Math.round((Date.now() - t0) / 1000);
+        if (n >= 5) tell('say', { t: `${L.waking ? 'AIを読み込んでるよ。最初だけ時間がかかるんだ' : '考え中だよ'}…（${n}秒）`, mood: 'think', plain: true });
+      }, 1000);
     const a = B.tidy(await p);
     if (mine.signal.aborted) return;
     if (!a) throw new Error('empty');
@@ -249,7 +268,8 @@ const quiet = on => {
   if (on) {
     L.busy?.abort();
     tell('stop');
-  }
+    wake(false); // the card is free for a game again
+  } else if (begun) wake();
   state();
 };
 const watch = on => {
@@ -271,7 +291,7 @@ function make() {
   win = new BrowserWindow({
     ...p, width: W, height: H, transparent: true, frame: false, resizable: false, maximizable: false, fullscreenable: false,
     skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false, title: 'もっちゃん', icon: path.join(__dirname, 'assets/icon.png'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
   if (process.platform === 'win32') win.setIgnoreMouseEvents(true, { forward: true });
@@ -302,6 +322,7 @@ const start = () => {
   setWin?.hide();
   state();
   tell('begin');
+  wake();
   got('hello');
 };
 const spot = () => {
