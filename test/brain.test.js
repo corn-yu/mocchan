@@ -60,3 +60,11 @@ t('remembers the talk', () => {
   a.deepEqual(B.readKeep('{"facts":["猫が好き","電話は090","这个"],"promises":["明日マイクラをする"]}'), ['猫が好き', '約束：明日マイクラをする']); a.deepEqual(B.readKeep('x'), []);
 });
 t('speech gets its question marks', () => { for (const [x, y] of [['画面見えてる', '画面見えてる？'], ['あしたの天気を教えて', 'あしたの天気を教えて？'], ['ストーンブロック四の最初って何すればいい', 'ストーンブロック四の最初って何すればいい？'], ['やっほー', 'やっほー'], ['これ一緒に見よう', 'これ一緒に見よう'], ['すごくいい', 'すごくいい']]) a.equal(B.spoken(x), y); });
+t('answers what was said and not the picture', () => {
+  const q = '一人称って何かわかる？'; a.equal(B.intent(q, false), ''); a.ok(!B.wantsPicture(q, '', null)); a.ok(!B.wantsPicture(q, '', {})); a.ok(!B.wantsPicture('ひまー', '', null)); a.ok(!B.wantsPicture('日本でいちばん高い山は？', 'find', null));
+  for (const x of ['このボスどう倒すの？', '次はどうすればいい？', '左の人だれ？', 'これ何？', '画面見て']) a.ok(B.wantsPicture(x, B.intent(x, false), null), x);
+  a.ok(B.wantsPicture('うわー！', '', {}));
+  const c = B.chatMessages(S, M, [{ me: false, t: 'このページ真っ白だね', own: true }, { me: true, t: 'うん' }], q, null, 'メモ帳', null, { beside: true }), u = c.at(-1).content;
+  a.ok(u.includes('画面の話はしない') && u.includes('質問の答えを最初に') && !c.some(m => m.content.includes('真っ白'))); a.equal(c.at(-1).images, undefined);
+  a.equal(B.recent([{ me: false, t: '見てみる？', own: true }]).length, 1); a.equal(B.cleanLog([{ t: 'あ', own: true }])[0].own, true);
+});

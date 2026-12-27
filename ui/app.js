@@ -10,7 +10,7 @@ let st = null,
 const draw = () => {
   const s = st.s,
     k = [s.img ? 'i' + s.img.length + s.img.slice(-40) : s.char + s.color + s.hat + mood].join();
-  mo.style.setProperty('--s', s.size + 'px');
+  $('#me').style.setProperty('--s', s.size + 'px');
   if (mo.dataset.k === k) return;
   mo.dataset.k = k;
   if (s.img) {
@@ -52,7 +52,16 @@ function button(t, f, go) {
   b.onclick = f;
   $('#btns').append(b);
 }
+/* on: still reading. Afterwards it is kept as long as the pages can be opened */
+function hold(yes, on) {
+  const b = $('#book');
+  if (yes && b.hidden) b.innerHTML = book(st.s.color);
+  b.hidden = !yes;
+  b.classList.toggle('low', st.s.char !== 'mochi' || !!st.s.img); // their faces sit lower
+  b.classList.toggle('on', !!on);
+}
 const shut = () => {
+  hold(false);
   $('#bub').hidden = true;
   mo.classList.remove('talk');
 };
@@ -64,13 +73,24 @@ function say(o) {
   $('#txt').scrollTop = 1e6;
   $('#bub').hidden = false;
   if (o.mood) feel(o.mood);
+  if (o.book) hold(true, true);
+  else if (o.done) hold(!!o.pages?.length);
   mo.classList.toggle('talk', !!o.t && !o.done);
   if (!o.done) return;
   const heard = speak(o.t, o.mood);
   if (o.own) byVoice = false;
   else if (byVoice && st.s.again && !o.setup) Promise.resolve(heard).then(() => byVoice && !Mic.on && $('#bub').hidden === false && talkIn(Math.min(20, 6 + o.t.length * 0.12), true));
   if (o.setup) button('設定を開く', () => app.settings(), true);
-  o.pages?.slice(0, 2).forEach((p, i) => button(`見たページ：${p}`, () => app.page(i)));
+  o.pages?.slice(0, 2).forEach((p, i) => {
+    button('', () => app.page(i));
+    const b = $('#btns').lastChild,
+      t = document.createElement('span');
+    b.className = 'link';
+    b.title = `ひらく：${p}`;
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${LINK}</svg>`;
+    t.textContent = p;
+    b.append(t);
+  });
   if (o.eye) {
     button('1回だけ見せる', () => app.eye('once'), true);
     button('ずっと見てていい', () => app.eye('on'));
@@ -129,6 +149,7 @@ async function talkIn(wait, after = false) {
     hideT = setTimeout(() => (shut(), feel('smile')), 5000);
     return;
   }
+  hold(false);
   $('#btns').replaceChildren();
   $('#txt').textContent = `「${t}」`;
   app.talk(t, $('#eye').getAttribute('aria-pressed') === 'true');
@@ -165,6 +186,7 @@ $('#ask').onsubmit = e => {
   e.preventDefault();
   const t = $('#q').value.trim();
   if (!t) return;
+  hold(false);
   $('#q').value = '';
   silence();
   byVoice = false;

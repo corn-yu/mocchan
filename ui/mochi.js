@@ -53,3 +53,9 @@ function mochi({ char = 'mochi', color = '#ffffff', hat = '' } = {}, mood = 'smi
   <g class="fc" ${own ? `transform="${HIGH}"` : ''}><ellipse cx="62" cy="115" rx="10" ry="6" fill="#ffb3c0" opacity=".75"/><ellipse cx="138" cy="115" rx="10" ry="6" fill="#ffb3c0" opacity=".75"/>${face(char, mood)}${hat === 'glasses' ? HATS.glasses : ''}</g>${hat && hat !== 'glasses' ? `<g ${own && hat === 'cap' ? 'transform="translate(0 -9)"' : ''}>${HATS[hat] || ''}</g>` : ''}</g></svg>`;
 }
 mochi.n = 0;
+/* a green book with the sign for a link on its cover, held in both hands: it is looking something up */
+const LINK = '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.200a4.5 4.5 0 0 0-6.4-6.400l-1.2 1.200M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.200a4.5 4.5 0 0 0 6.4 6.400l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>';
+const book = c => `<svg viewBox="0 0 120 74" aria-hidden="true"><path d="M12 10Q36 2 60 10Q84 2 108 10V20H12z" fill="#fffdf4" stroke="#cfc6a8" stroke-width="1.5"/><g class="leaf"><path d="M60 10Q78 3 100 8V18H60z" fill="#fff" stroke="#d9d1b6" stroke-width="1.5"/></g>
+  <path d="M8 14Q34 8 60 15Q86 8 112 14V66Q86 60 60 68Q34 60 8 66z" fill="#3f9b57" stroke="#2a7040" stroke-width="3" stroke-linejoin="round"/><path d="M60 15V68" stroke="#2a7040" stroke-width="3"/><path d="M15 21Q34 16 53 21M67 21Q86 16 105 21" fill="none" stroke="#7cc98e" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="60" cy="41" r="18" fill="#fffdf4" stroke="#2a7040" stroke-width="2.5"/><g transform="translate(45.6 26.6) scale(1.2)" color="#23703c">${LINK}</g>
+  <g fill="${c}" stroke="${shade(c, 0.8)}" stroke-width="2.5"><ellipse cx="9" cy="47" rx="8" ry="10"/><ellipse cx="111" cy="47" rx="8" ry="10"/></g></svg>`;

@@ -136,7 +136,7 @@ async function think(messages, opt = {}) {
   L.busy = c;
   state();
   const model = S.model || B.pickModel((await gpu()).mb);
-  const body = { model, messages, think: !!opt.deep, stream: !!opt.each, keep_alive: KEEP, options: { num_ctx: 8192, temperature: opt.cool ? 0.4 : S.joke === 'fun' ? 0.9 : 0.7, top_p: 0.9, repeat_penalty: 1.1, num_predict: opt.deep ? 1800 : opt.format ? 300 : 260 } };
+  const body = { model, messages, think: !!opt.deep, stream: !!opt.each, keep_alive: KEEP, options: { num_ctx: 8192, temperature: opt.cool ? 0.4 : opt.mild ? 0.6 : S.joke === 'fun' ? 0.9 : 0.7, top_p: 0.9, repeat_penalty: 1.1, num_predict: opt.deep ? 1800 : opt.format ? 300 : 260 } };
   if (opt.format) body.format = opt.format;
   try {
     const r = await ask('/api/chat', body, opt.ms || 180e3, c.signal).catch(e => {
@@ -196,7 +196,7 @@ async function title() {
 async function find(text, name) {
   const q = B.readFind(await think(B.findMessages(log, text, name), { format: B.FIND, cool: true, ms: 60e3 }));
   if (!q) return null;
-  tell('say', { t: `「${q}」を調べてみるね…`, mood: 'think', plain: true });
+  tell('say', { t: `「${q}」を調べてみるね…`, mood: 'think', plain: true, book: true });
   return (await search(q, WIKI)).pages;
 }
 
@@ -205,8 +205,8 @@ const got = k => {
   const n = B.earn(F, k);
   if (n) store('friend.json', F), state(), tell('pt', n);
 };
-const keep = (me, t) => {
-  log.push({ me, t, at: Date.now() });
+const keep = (me, t, own) => {
+  log.push({ me, t, at: Date.now(), ...(own ? { own } : {}) });
   log = log.slice(-B.LOG);
   store('talk.json', log);
   if (me) L.fresh = (L.fresh || 0) + 1;
@@ -298,11 +298,13 @@ async function talk(text, withScreen) {
   try {
     let shot = null,
       name = '';
-    if (withScreen || L.watch) [shot, name] = await Promise.all([look().catch(() => null), title()]);
+    const see = withScreen || (L.watch && B.wantsPicture(text, want, movie)),
+      beside = L.watch && !see;
+    if (see || beside) [shot, name] = await Promise.all([see ? look().catch(() => null) : null, title()]);
     if (no !== L.no) return;
     L.busy?.abort();
     let found = null;
-    if (S.find && !f && (want === 'find' || (!want && !movie && text.length > 3 && B.asks(text)))) {
+    if (S.find && !f && (want === 'find' || (!want && (!movie || beside) && text.length > 3 && B.asks(text)))) {
       const t = find(text, name).catch(() => null);
       mine = L.busy;
       tell('say', { t: '', mood: 'think' });
@@ -310,9 +312,9 @@ async function talk(text, withScreen) {
       if (no !== L.no || mine.signal.aborted) return;
     }
     // a picture takes much of the room the AI has, so fewer pages go with it
-    const m = B.chatMessages(S, M, log, text, shot?.jpg, name, found?.slice(0, shot ? 2 : 4), { movie: !!movie, notes: movie?.notes, start, end: !!end, seeing: want === 'seeing' }),
+    const m = B.chatMessages(S, M, log, text, shot?.jpg, name, found?.slice(0, shot ? 2 : 4), { beside, movie: !!movie && !beside, notes: beside ? null : movie?.notes, start, end: !!end, seeing: want === 'seeing' }),
       go = cool => {
-        const p = think(m, { cool, deep: S.deep, each: t => ((started ||= !!t), L.busy === mine && t && !B.foreign(t) && !(movie && B.refuses(t)) && tell('say', { t })) });
+        const p = think(m, { cool, mild: B.asks(text), deep: S.deep, each: t => ((started ||= !!t), L.busy === mine && t && !B.foreign(t) && !(movie && !beside && B.refuses(t)) && tell('say', { t })) });
         mine = L.busy;
         return p;
       },
@@ -328,7 +330,7 @@ async function talk(text, withScreen) {
     if (mine.signal.aborted) return;
     if (a && B.foreign(a)) a = B.tidy(await go(true)); // said again, more carefully
     if (B.foreign(a)) a = B.dropForeign(a);
-    if ((start || movie || want === 'seeing') && B.refuses(a)) a = start ? 'やったー、見よう見よう！画面、ちゃんと見てるよ。' : end ? 'おもしろかったね！また一緒に見よう。' : 'ちゃんと見てるよ！つづき、つづき！';
+    if ((start || (movie && !beside) || want === 'seeing') && B.refuses(a)) a = start ? 'やったー、見よう見よう！画面、ちゃんと見てるよ。' : end ? 'おもしろかったね！また一緒に見よう。' : 'ちゃんと見てるよ！つづき、つづき！';
     if (mine.signal.aborted) return;
     if (!a) throw new Error('empty');
     keep(true, text);
@@ -370,7 +372,7 @@ async function movieLook(now = false) {
     if (!r || mine.signal.aborted || L.movie !== m || L.hush) return;
     if (r.scene && r.scene !== m.notes.at(-1)) m.notes = [...m.notes, r.scene].slice(-30);
     if (!r.say || log.some(e => !e.me && e.t === r.say)) return tell('mood', r.mood);
-    keep(false, r.say);
+    keep(false, r.say, true);
     L.spoke = Date.now();
     tell('say', { t: r.say, mood: r.mood, done: true, own: true });
   } catch (e) {
@@ -401,7 +403,7 @@ async function peek(now = false) {
       b = B.addTo(M.curious, r.curious, 20);
     if (a || b) store('memory.json', M);
     if (!r.say || log.some(e => !e.me && e.t === r.say)) return tell('mood', r.mood);
-    keep(false, r.say);
+    keep(false, r.say, true);
     L.spoke = Date.now();
     if (r.invite) L.noInvite = Date.now() + 10 * 60e3;
     L.invite = r.invite;
