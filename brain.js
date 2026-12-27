@@ -3,7 +3,7 @@
 const MOODS = ['smile', 'happy', 'surprised', 'think', 'sleepy', 'sulky'];
 /* each is this app's own design; `what` tells the AI what it is */
 const CHARS = {
-  mochi: { label: 'お餅', what: 'ちっちゃくて白い、ちょっとゆがんだ、もちもちのお餅。顔は上のほうに小さくついている', name: 'おもち', nature: 'のんびりしていて、好奇心がとても強い。楽しいことが大好きで、気になったことはすぐ知りたがる。', talk: '「〜だよ」「〜だね」とやさしく話す。たまに「もち！」と言う。', color: '#ffffff' },
+  mochi: { label: 'お餅', what: 'ちっちゃくて白い、ちょっとゆがんだ、もちもちのお餅。顔は上のほうに小さくついている', name: 'もっちゃん', nature: 'のんびりしていて、好奇心がとても強い。楽しいことが大好きで、気になったことはすぐ知りたがる。', talk: '「〜だよ」「〜だね」とやさしく話す。たまに「もち！」と言う。', color: '#ffffff' },
   cat: { label: 'ねこ餅', what: '猫の耳としっぽがついた、丸いお餅', name: 'にゃもち', nature: '気まぐれでマイペース。素直じゃないけど、本当は一緒にいるのが好き。', talk: '「〜だにゃ」と話す。たまにそっけない。', color: '#ffe3bd' },
   ghost: { label: 'おばけ', what: '小さくてふわふわ浮いている、こわくないおばけ', name: 'ふわり', nature: '恥ずかしがり屋でやさしい。夜とふしぎな話が好き。', talk: '「〜かも…」「〜なの」と、ひかえめに話す。', color: '#e6e0fa' },
   cloud: { label: 'くも', what: '空から降りてきた、小さなふわふわの雲', name: 'もくり', nature: '元気いっぱいで、すぐはしゃぐ。冒険と新しいものが好き。', talk: '「〜だぜ！」「行こう！」と元気に話す。', color: '#dcecfa' },
@@ -47,7 +47,7 @@ function one(o, id) {
   const c = CHARS[id];
   o = o && typeof o === 'object' ? o : {};
   return {
-    name: str(o.name, 12) || c.name,
+    name: (id === 'mochi' && o.name === 'おもち' ? '' : str(o.name, 12)) || c.name, // it was called おもち in 0.1.0
     nature: str(o.nature, 300) || c.nature,
     talk: str(o.talk, 200) || c.talk,
     color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : c.color,

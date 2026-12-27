@@ -2,7 +2,7 @@ const t = require('node:test'), a = require('node:assert'), B = require('./brain
 const S = B.cleanSettings(null), M = B.cleanMem(null);
 t('settings from a broken or hostile file', () => {
   const o = B.cleanSettings({ name: '', color: '"><img onerror=1>', hat: '__proto__', size: 1e9, img: 'https://x/y.png', chat: 'constructor', model: '../x y', x: 'a' });
-  a.equal(o.name, 'おもち'); a.equal(o.color, '#ffffff'); a.equal(o.hat, ''); a.equal(o.size, 180); a.equal(o.img, ''); a.equal(o.model, ''); a.equal(o.x, null); a.equal(o.chat, 'normal');
+  a.equal(o.name, 'もっちゃん'); a.equal(o.color, '#ffffff'); a.equal(o.hat, ''); a.equal(o.size, 180); a.equal(o.img, ''); a.equal(o.model, ''); a.equal(o.x, null); a.equal(o.chat, 'normal');
 });
 t('model by memory', () => { a.equal(B.pickModel(0), 'qwen3.5:2b'); a.equal(B.pickModel(6144), 'qwen3.5:4b'); a.equal(B.pickModel(8188), 'qwen3.5:4b'); a.equal(B.pickModel(12282), 'qwen3.5:9b'); });
 t('remember', () => {
@@ -25,3 +25,4 @@ t('points', () => {
   const f = B.cleanFriend(null), d = new Date(2026, 11, 27); a.equal(B.earn(f, 'hello', d), 20); a.equal(B.earn(f, 'hello', d), 0); for (let i = 0; i < 50; i++) B.earn(f, 'talk', d); a.equal(f.pt, 60); a.equal(B.earn(f, 'hello', new Date(2026, 11, 28)), 20);
   a.equal(B.buy(f, 'crown'), false); a.equal(B.buy(f, 'phones'), true); a.equal(f.pt, 40); a.equal(B.buy(f, 'phones'), false); a.equal(B.buy(f, 'constructor'), false); a.equal(f.all, 80);
 });
+t('the first name moves on, a chosen one stays', () => { a.equal(B.cleanSettings({ name: 'おもち' }).name, 'もっちゃん'); a.equal(B.cleanSettings({ name: 'しろ' }).name, 'しろ'); });

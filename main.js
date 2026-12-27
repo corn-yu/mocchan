@@ -8,7 +8,8 @@ const B = require('./brain.js');
 const arg = k => process.argv.find(a => a.startsWith(k))?.slice(k.length) || '';
 const TEST = app.isPackaged ? '' : arg('--test=');
 const API = (!app.isPackaged && arg('--api=')) || 'http://127.0.0.1:11434';
-if (TEST) app.setPath('userData', path.join(TEST, 'user'));
+// a fixed place, whatever the app is called: what it remembers must outlive a new name
+app.setPath('userData', TEST ? path.join(TEST, 'user') : path.join(app.getPath('appData'), 'おもち'));
 if (!app.requestSingleInstanceLock()) app.quit();
 
 const W = 380,
@@ -269,7 +270,7 @@ function make() {
   const p = inside(...spot());
   win = new BrowserWindow({
     ...p, width: W, height: H, transparent: true, frame: false, resizable: false, maximizable: false, fullscreenable: false,
-    skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false, title: 'おもち', icon: path.join(__dirname, 'assets/icon.png'),
+    skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false, title: 'もっちゃん', icon: path.join(__dirname, 'assets/icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, backgroundThrottling: false },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
@@ -285,7 +286,7 @@ function guard(w) {
 function openSet() {
   if (setWin && !setWin.isDestroyed()) return setWin.show(), setWin.focus();
   setWin = new BrowserWindow({
-    width: 860, height: 740, minWidth: 560, title: 'おもち', autoHideMenuBar: true, backgroundColor: '#fff9f0', icon: path.join(__dirname, 'assets/icon.png'),
+    width: 860, height: 740, minWidth: 560, title: 'もっちゃん', autoHideMenuBar: true, backgroundColor: '#fff9f0', icon: path.join(__dirname, 'assets/icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true },
   });
   setWin.setMenu(null);
@@ -333,7 +334,7 @@ app.whenReady().then(() => {
   make();
   openSet();
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets/tray.png')));
-  tray.setToolTip('おもち');
+  tray.setToolTip('もっちゃん');
   tray.on('click', showIt);
   state();
   globalShortcut.register('Control+Shift+M', () => {

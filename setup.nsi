@@ -1,7 +1,7 @@
 Unicode true
 !include MUI2.nsh
 !include x64.nsh
-Name "おもち"
+Name "もっちゃん"
 OutFile "dist/omochi-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\omochi"
 RequestExecutionLevel user
@@ -9,8 +9,8 @@ SetCompressor /SOLID lzma
 ShowInstDetails nevershow
 AutoCloseWindow true
 VIProductVersion "${VER}.0"
-VIAddVersionKey /LANG=1041 "ProductName" "おもち"
-VIAddVersionKey /LANG=1041 "FileDescription" "おもち セットアップ"
+VIAddVersionKey /LANG=1041 "ProductName" "もっちゃん"
+VIAddVersionKey /LANG=1041 "FileDescription" "もっちゃん セットアップ"
 VIAddVersionKey /LANG=1041 "FileVersion" "${VER}"
 VIAddVersionKey /LANG=1041 "LegalCopyright" "-"
 !define MUI_ICON "assets/icon.ico"
@@ -33,9 +33,11 @@ Section
   SetOutPath "$INSTDIR"
   File /r "dist/win-unpacked/*.*"
   WriteUninstaller "$INSTDIR\uninstall.exe"
-  CreateShortCut "$DESKTOP\おもち.lnk" "$INSTDIR\omochi.exe"
-  CreateShortCut "$SMPROGRAMS\おもち.lnk" "$INSTDIR\omochi.exe"
-  WriteRegStr HKCU "${UK}" "DisplayName" "おもち"
+  Delete "$DESKTOP\おもち.lnk" ; its name in 0.1.0
+  Delete "$SMPROGRAMS\おもち.lnk"
+  CreateShortCut "$DESKTOP\もっちゃん.lnk" "$INSTDIR\omochi.exe"
+  CreateShortCut "$SMPROGRAMS\もっちゃん.lnk" "$INSTDIR\omochi.exe"
+  WriteRegStr HKCU "${UK}" "DisplayName" "もっちゃん"
   WriteRegStr HKCU "${UK}" "DisplayVersion" "${VER}"
   WriteRegStr HKCU "${UK}" "DisplayIcon" "$INSTDIR\omochi.exe"
   WriteRegStr HKCU "${UK}" "UninstallString" '"$INSTDIR\uninstall.exe"'
@@ -51,7 +53,7 @@ Section "Uninstall"
 !include "dist/files.nsh"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
-  Delete "$DESKTOP\おもち.lnk"
-  Delete "$SMPROGRAMS\おもち.lnk"
+  Delete "$DESKTOP\もっちゃん.lnk"
+  Delete "$SMPROGRAMS\もっちゃん.lnk"
   DeleteRegKey HKCU "${UK}"
 SectionEnd
