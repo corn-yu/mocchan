@@ -63,11 +63,12 @@ function say(o) {
   if (!o.done) return;
   speak(o.t, o.mood);
   if (o.setup) button('準備の画面を開く', () => app.settings(), true);
+  o.pages?.slice(0, 2).forEach((p, i) => button(`見たページ：${p}`, () => app.page(i)));
   if (o.invite) {
     button(o.invite.where === 'youtube' ? `YouTubeで見る：${o.invite.q}` : `調べる：${o.invite.q}`, () => (app.invite(true), feel('happy', 4000), shut()), true);
     button('今はいい', () => (app.invite(false), shut()));
   }
-  hideT = setTimeout(() => (shut(), feel('smile'), o.invite && app.invite(false)), (o.invite || o.setup ? 25e3 : 7e3) + o.t.length * 130);
+  hideT = setTimeout(() => (shut(), feel('smile'), o.invite && app.invite(false)), (o.invite || o.setup || o.pages?.length ? 25e3 : 7e3) + o.t.length * 130);
 }
 app.on('state', setState);
 app.on('say', say);

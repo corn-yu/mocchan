@@ -4,7 +4,7 @@ t('settings from a broken or hostile file', () => {
   const o = B.cleanSettings({ name: '', color: '"><img onerror=1>', hat: '__proto__', size: 1e9, img: 'https://x/y.png', chat: 'constructor', model: '../x y', x: 'a' });
   a.equal(o.name, 'もっちゃん'); a.equal(o.color, '#ffffff'); a.equal(o.hat, ''); a.equal(o.size, 180); a.equal(o.img, ''); a.equal(o.model, ''); a.equal(o.x, null); a.equal(o.chat, 'normal');
 });
-t('model by memory', () => { a.equal(B.pickModel(0), 'qwen3.5:2b'); a.equal(B.pickModel(6144), 'qwen3.5:4b'); a.equal(B.pickModel(8188), 'qwen3.5:4b'); a.equal(B.pickModel(12282), 'qwen3.5:9b'); });
+t('model by memory', () => { a.equal(B.pickModel(0), 'qwen3.5:2b'); a.equal(B.pickModel(6144), 'gemma4:e4b'); a.equal(B.pickModel(8188), 'gemma4:e4b'); a.equal(B.fits(4.5, 6144), true); a.equal(B.pickModel(12282), 'qwen3.5:9b'); });
 t('remember', () => {
   a.equal(B.asksToKeep('ぼくは猫が好きって覚えて'), 'ぼくは猫が好き'); a.equal(B.asksToKeep('StoneBlock 4をやってること、覚えておいて！'), 'StoneBlock 4をやってること');
   a.equal(B.asksToKeep('昨日のこと覚えてる？'), ''); a.equal(B.asksToKeep('パスワードはabcって覚えて'), ''); a.equal(B.asksToKeep('090-1234-5678って覚えて'), '');
@@ -32,4 +32,9 @@ t('only Japanese', () => {
   for (const x of ['読書って楽しいもち！', '人々が〇をつけた', '了解', '鬱と髙橋さんと㈱', '東京都千代田区', 'OK！😀']) a.equal(B.foreign(x), false, x);
   for (const x of ['本を读むよ', '你好', '这个很有意思', '我觉得今天天气非常好', '안녕']) a.equal(B.foreign(x), true, x);
   a.equal(B.dropForeign('本を读むよ'), '本をむよ');
+});
+t('looking up', () => {
+  a.equal(B.readFind('{"need":true,"q":"黒曜石"}'), '黒曜石'); a.equal(B.readFind('{"need":false,"q":"x"}'), ''); a.equal(B.readFind('{"need":true,"q":"090-12345678"}'), ''); a.equal(B.readFind('zz'), '');
+  a.ok(B.wikiUrl('a&action=edit').includes('gsrsearch=a%26action%3Dedit')); a.deepEqual(B.readWiki(null), []); a.deepEqual(B.readWiki({ query: { pages: [{ title: 'b', index: 2, extract: 'B' }, { title: 'a', index: 1, extract: 'A' }, { title: 'c', index: 3 }] } }).map(p => p.title), ['a', 'b']);
+  a.equal(B.pageUrl('A/B?C'), 'https://ja.wikipedia.org/wiki/A%2FB%3FC'); a.ok(B.chatMessages(S, M, [], 'x', null, '', [{ title: 'T', text: 'Z' }]).at(-1).content.includes('【T】Z'));
 });

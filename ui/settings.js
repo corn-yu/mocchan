@@ -95,11 +95,11 @@ function show(o) {
   $('#noimg').hidden = !s.img;
   for (const k of ['size', 'name', 'nature', 'talk', 'vol', 'pitch', 'speed']) if (c0 !== s.char || document.activeElement !== $('#' + k)) $('#' + k).value = s[k];
   $('#words').checked = s.words;
-  $('#walk').checked = s.walk;
+  for (const k of ['walk', 'find', 'deep']) $('#' + k).checked = s[k];
 }
 for (const k of ['name', 'nature', 'talk']) $('#' + k).onchange = e => save({ [k]: e.target.value });
 for (const k of ['size', 'vol', 'pitch', 'speed']) $('#' + k).oninput = e => save({ [k]: +e.target.value });
-for (const k of ['words', 'walk']) $('#' + k).onchange = e => save({ [k]: e.target.checked });
+for (const k of ['words', 'walk', 'find', 'deep']) $('#' + k).onchange = e => save({ [k]: e.target.checked });
 $('#try').onclick = () => {
   $('#noV').hidden = s.voice !== 'win' || localVoices().length > 0;
   sound(s, 'やっほー！いっしょに遊ぼう！', 'happy');

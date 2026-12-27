@@ -23,3 +23,4 @@ button:hover{background:#ffdcbd}button:focus-visible,input:focus-visible{outline
 @keyframes hp{0%,100%{transform:scale(1.08,.9)}45%{transform:translateY(-20px) scale(.95,1.06)}}@keyframes bl{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.08)}}@keyframes zz{0%{opacity:0}50%{opacity:1}100%{opacity:0;transform:translate(6px,-10px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 .pt{position:absolute;top:-6px;right:78%;font-weight:700;font-size:14px;color:#8a4a12;background:#ffe39b;border-radius:99px;padding:0 9px;line-height:1.6;pointer-events:none;animation:up 1.8s ease-out forwards}@keyframes up{to{transform:translateY(-26px);opacity:0}}
+#btns button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

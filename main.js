@@ -7,6 +7,7 @@ const B = require('./brain.js');
 
 const arg = k => process.argv.find(a => a.startsWith(k))?.slice(k.length) || '';
 const TEST = app.isPackaged ? '' : arg('--test=');
+const WIKI = !app.isPackaged && arg('--wiki=');
 const API = (!app.isPackaged && arg('--api=')) || 'http://127.0.0.1:11434';
 // a fixed place, whatever the app is called: what it remembers must outlive a new name
 app.setPath('userData', TEST ? path.join(TEST, 'user') : path.join(app.getPath('appData'), 'おもち'));
@@ -70,7 +71,7 @@ function gpu() {
 async function ready() {
   const g = await gpu(),
     want = S.model || B.pickModel(g.mb);
-  const o = { gpu: g, want, best: B.pickModel(g.mb), models: B.MODELS.map(m => ({ ...m, fits: B.fits(m.gb, g.mb) })), up: false, has: false, pull: L.pull };
+  const o = { gpu: g, want, best: B.pickModel(g.mb), models: B.MODELS.map(m => ({ ...m, fits: B.fits(m.vram, g.mb) })), up: false, has: false, pull: L.pull };
   try {
     const r = await (await ask('/api/tags', null, 3000)).json();
     o.up = true;
@@ -129,10 +130,14 @@ async function think(messages, opt = {}) {
   L.busy = c;
   state();
   const model = S.model || B.pickModel((await gpu()).mb);
-  const body = { model, messages, think: false, stream: !!opt.each, keep_alive: KEEP, options: { num_ctx: 4096, temperature: opt.cool ? 0.4 : S.joke === 'fun' ? 0.9 : 0.7, top_p: 0.9, repeat_penalty: 1.1, num_predict: opt.format ? 300 : 260 } };
+  const body = { model, messages, think: !!opt.deep, stream: !!opt.each, keep_alive: KEEP, options: { num_ctx: 4096, temperature: opt.cool ? 0.4 : S.joke === 'fun' ? 0.9 : 0.7, top_p: 0.9, repeat_penalty: 1.1, num_predict: opt.deep ? 1800 : opt.format ? 300 : 260 } };
   if (opt.format) body.format = opt.format;
   try {
-    const r = await ask('/api/chat', body, opt.ms || 180e3, c.signal);
+    const r = await ask('/api/chat', body, opt.ms || 180e3, c.signal).catch(e => {
+      if (!/think/i.test(e.message)) throw e;
+      delete body.think; // an AI that cannot think first
+      return ask('/api/chat', body, 180e3, c.signal);
+    });
     let t = '';
     if (!opt.each) t = (await r.json()).message?.content || '';
     else
@@ -177,6 +182,15 @@ async function title() {
   return B.str(l.find(w => !own.has(w.id.split(':')[1]) && w.name)?.name, 100);
 }
 
+/* ---------- looking things up ---------- */
+async function find(text, name) {
+  const q = B.readFind(await think(B.findMessages(log, text, name), { format: B.FIND, cool: true, ms: 60e3 }));
+  if (!q) return null;
+  tell('say', { t: `「${q}」を調べてみるね…`, mood: 'think', plain: true });
+  const r = await fetch(WIKI ? WIKI + '?q=' + encodeURIComponent(q) : B.wikiUrl(q), { headers: { 'User-Agent': `mocchan/${app.getVersion()} (personal desktop app)` }, signal: AbortSignal.timeout(8000) });
+  return B.readWiki(r.ok ? await r.json() : null);
+}
+
 /* ---------- talking ---------- */
 const got = k => {
   const n = B.earn(F, k);
@@ -210,9 +224,17 @@ async function talk(text, withScreen) {
     if (withScreen || L.watch) [shot, name] = await Promise.all([look().catch(() => null), title()]);
     if (no !== L.no) return;
     L.busy?.abort();
-    const m = B.chatMessages(S, M, log, text, shot?.jpg, name),
+    let found = null;
+    if (S.find && text.length > 3 && !f) {
+      const t = find(text, name).catch(() => null);
+      mine = L.busy;
+      tell('say', { t: '', mood: 'think' });
+      found = await t;
+      if (no !== L.no || mine.signal.aborted) return;
+    }
+    const m = B.chatMessages(S, M, log, text, shot?.jpg, name, found),
       go = cool => {
-        const p = think(m, { cool, each: t => ((started ||= !!t), L.busy === mine && t && !B.foreign(t) && tell('say', { t })) });
+        const p = think(m, { cool, deep: S.deep, each: t => ((started ||= !!t), L.busy === mine && t && !B.foreign(t) && tell('say', { t })) });
         mine = L.busy;
         return p;
       },
@@ -233,7 +255,8 @@ async function talk(text, withScreen) {
     keep(true, text);
     got('talk');
     keep(false, a);
-    tell('say', { t: a, mood: B.moodOf(a), done: true });
+    L.pages = (found || []).map(p => p.title);
+    tell('say', { t: a, mood: B.moodOf(a), done: true, pages: L.pages });
   } catch (e) {
     if (mine?.signal.aborted) return;
     const w = why(e);
@@ -398,6 +421,10 @@ on('invite', yes => {
   if (!i) return;
   if (yes === true) return got('together'), void shell.openExternal(B.inviteUrl(i));
   L.noInvite = Date.now() + 40 * 60e3;
+});
+on('page', i => {
+  const t = Number.isInteger(i) && L.pages?.[i];
+  if (t) shell.openExternal(B.pageUrl(t));
 });
 on('save', o => {
   if (!o || typeof o !== 'object') return;
