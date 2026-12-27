@@ -147,7 +147,7 @@ function persona(s, mem) {
 ${list('あなたの好きなもの', mem.likes)}${list('あなたが気になっていること', mem.curious)}${list('相手について覚えていること', mem.facts)}
 ${JOKE[s.joke]}
 きまり：
-- 日本語で、1〜2文で短く話す。友達どうしのチャットのように。絵文字や記号の飾り、見出し、箇条書きは使わない。
+- 必ず日本語だけで、1〜2文で短く話す。中国語や、日本で使わない漢字は絶対に書かない。友達どうしのチャットのように。絵文字や記号の飾り、見出し、箇条書きは使わない。
 - 「お手伝いできます」「何かありますか？」のような、案内係みたいな言い方はしない。説明や注意を長々としない。
 - 自分の好みや意見を持つ。何でも賛成はせず、ちがうと思ったら、やさしく言う。
 - 知らないこと、画面で読めないことは、作らずに「わからない」と言う。ゲームの作り方や数字は、自信がなければそう言う。
@@ -208,7 +208,8 @@ function readLook(t, mayInvite) {
   } catch (e) {
     return null;
   }
-  if (!o || typeof o !== 'object') return null;
+  if (!o || typeof o !== 'object' || foreign(str(o.say, 400))) return null;
+  for (const k of ['like', 'curious', 'invite']) if (foreign(str(o[k], 60))) o[k] = '';
   const q = mayInvite ? str(o.invite, 60) : '';
   const r = {
     say: o.speak === true ? tidy(o.say) : '',
@@ -228,6 +229,24 @@ const inviteUrl = i =>
 const tidy = t =>
   str(String(t || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/[*#`_]{1,3}/g, ''), 400);
 
+/* The AI knows more Chinese than Japanese and sometimes slips. What a Japanese character set does not contain is not Japanese:
+   the set is read out of the Shift_JIS decoder instead of being written down here. */
+const JA = (() => {
+  const d = new TextDecoder('shift_jis'),
+    o = new Set();
+  for (let a = 0x88; a <= 0xfc; a++) {
+    if (a > 0x9f && a < 0xe0) continue;
+    for (let b = 0x40; b <= 0xfc; b++) for (const c of d.decode(Uint8Array.of(a, b))) o.add(c);
+  }
+  return o;
+})();
+const han = /\p{Script=Han}/u;
+const foreign = t => {
+  const a = [...t].filter(c => han.test(c) && c !== '々' && c !== '〇' && !JA.has(c));
+  // a longer sentence without a single kana is not Japanese either
+  return a.length > 0 || (!/[ぁ-んァ-ヶ]/.test(t) && [...t].filter(c => han.test(c)).length > 7) || /[가-힣]/.test(t);
+};
+const dropForeign = t => [...t].filter(c => !(han.test(c) && c !== '々' && c !== '〇' && !JA.has(c)) && !/[가-힣]/.test(c)).join('');
 function moodOf(t) {
   if (/わからない|ごめん|かなし|残念/.test(t)) return 'think';
   if (/！？|えっ|びっくり|すごい/.test(t)) return 'surprised';
@@ -263,4 +282,4 @@ function differ(a, b) {
   return d / a.length / 255;
 }
 
-module.exports = { fits, CHARS, SHOP, FOOD, FREE, change, cleanFriend, earn, level, buy, MOODS, DEFAULTS, EVERY, MODELS, LOOK, str, cleanSettings, pickModel, persona, chatMessages, lookMessages, readLook, inviteUrl, tidy, moodOf, asksToKeep, cleanMem, addTo, differ };
+module.exports = { foreign, dropForeign, fits, CHARS, SHOP, FOOD, FREE, change, cleanFriend, earn, level, buy, MOODS, DEFAULTS, EVERY, MODELS, LOOK, str, cleanSettings, pickModel, persona, chatMessages, lookMessages, readLook, inviteUrl, tidy, moodOf, asksToKeep, cleanMem, addTo, differ };

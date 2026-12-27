@@ -1,7 +1,7 @@
 {
   "name": "mochi-friend",
   "productName": "もっちゃん",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "画面を見て話す、ちっちゃいお餅",
   "author": "mochi-friend",
   "private": true,

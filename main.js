@@ -129,7 +129,7 @@ async function think(messages, opt = {}) {
   L.busy = c;
   state();
   const model = S.model || B.pickModel((await gpu()).mb);
-  const body = { model, messages, think: false, stream: !!opt.each, keep_alive: KEEP, options: { num_ctx: 4096, temperature: S.joke === 'fun' ? 1 : 0.8, repeat_penalty: 1.1, num_predict: opt.format ? 300 : 260 } };
+  const body = { model, messages, think: false, stream: !!opt.each, keep_alive: KEEP, options: { num_ctx: 4096, temperature: opt.cool ? 0.4 : S.joke === 'fun' ? 0.9 : 0.7, top_p: 0.9, repeat_penalty: 1.1, num_predict: opt.format ? 300 : 260 } };
   if (opt.format) body.format = opt.format;
   try {
     const r = await ask('/api/chat', body, opt.ms || 180e3, c.signal);
@@ -210,8 +210,13 @@ async function talk(text, withScreen) {
     if (withScreen || L.watch) [shot, name] = await Promise.all([look().catch(() => null), title()]);
     if (no !== L.no) return;
     L.busy?.abort();
-    const p = think(B.chatMessages(S, M, log, text, shot?.jpg, name), { each: t => ((started ||= !!t), L.busy === mine && t && tell('say', { t })) });
-    mine = L.busy;
+    const m = B.chatMessages(S, M, log, text, shot?.jpg, name),
+      go = cool => {
+        const p = think(m, { cool, each: t => ((started ||= !!t), L.busy === mine && t && !B.foreign(t) && tell('say', { t })) });
+        mine = L.busy;
+        return p;
+      },
+      p = go(false);
     tell('say', { t: '', mood: 'think' });
     const t0 = Date.now(),
       slow = setInterval(() => {
@@ -219,7 +224,10 @@ async function talk(text, withScreen) {
         const n = Math.round((Date.now() - t0) / 1000);
         if (n >= 5) tell('say', { t: `${L.waking ? 'AIを読み込んでるよ。最初だけ時間がかかるんだ' : '考え中だよ'}…（${n}秒）`, mood: 'think', plain: true });
       }, 1000);
-    const a = B.tidy(await p);
+    let a = B.tidy(await p);
+    if (mine.signal.aborted) return;
+    if (a && B.foreign(a)) a = B.tidy(await go(true)); // said again, more carefully
+    if (B.foreign(a)) a = B.dropForeign(a);
     if (mine.signal.aborted) return;
     if (!a) throw new Error('empty');
     keep(true, text);

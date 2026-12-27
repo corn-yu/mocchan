@@ -28,3 +28,8 @@ t('points', () => {
 t('the first name moves on, a chosen one stays', () => { a.equal(B.cleanSettings({ name: 'おもち' }).name, 'もっちゃん'); a.equal(B.cleanSettings({ name: 'しろ' }).name, 'しろ'); });
 t('what is too big for the card is said so', () => { a.equal(B.fits(6.6, 6144), false); a.equal(B.fits(3.4, 6144), true); a.equal(B.fits(6.6, 8188), false); a.equal(B.fits(6.6, 12282), true); });
 t('jokes', () => { const n = o => B.chatMessages(B.cleanSettings(o), M, [], 'x').length; a.equal(n({}), 10); a.equal(n({ joke: 'calm' }), 2); a.equal(n({ talk: '関西弁' }), 2); a.ok(!B.persona(S, M).includes('undefined')); });
+t('only Japanese', () => {
+  for (const x of ['読書って楽しいもち！', '人々が〇をつけた', '了解', '鬱と髙橋さんと㈱', '東京都千代田区', 'OK！😀']) a.equal(B.foreign(x), false, x);
+  for (const x of ['本を读むよ', '你好', '这个很有意思', '我觉得今天天气非常好', '안녕']) a.equal(B.foreign(x), true, x);
+  a.equal(B.dropForeign('本を读むよ'), '本をむよ');
+});
