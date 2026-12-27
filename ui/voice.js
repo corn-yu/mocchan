@@ -54,6 +54,8 @@ async function sound(s, t, mood) {
   u.pitch = s.pitch;
   u.rate = s.speed;
   u.volume = s.vol / 100;
+  const over = new Promise(r => (u.onend = u.onerror = r));
   speechSynthesis.speak(u);
+  await over;
 }
 const shown = (s, t, mood) => (s.voice === 'mochi' && !s.words && t ? mochiWords(t, mood).map(w => SPELT[w]).join(' ') : t);

@@ -50,6 +50,20 @@ function show(o) {
   f = o.f;
   portrait($('#who'), s);
   place();
+  const h = o.ears,
+    hk = h.ok ? 'ok' : h.err || h.pct;
+  if ($('#ears').dataset.k !== String(hk)) {
+    $('#ears').dataset.k = String(hk);
+    if (h.ok) $('#ears').replaceChildren(el('p', '準備できています。', 'ok'));
+    else if (h.pct != null) {
+      const g = Object.assign(el('progress'), { max: 100, value: h.pct });
+      $('#ears').replaceChildren(el('p', `耳をダウンロードしています… ${h.pct}%`), g);
+    } else {
+      const b = el('button', '耳をダウンロードする（170MB）', 'go');
+      b.onclick = () => app.ears();
+      $('#ears').replaceChildren(...(h.err ? [el('p', 'うまくダウンロードできませんでした。もう一度押すと、続きから始まります。')] : []), b);
+    }
+  }
   const u = o.upd;
   $('#upd').hidden = !u;
   if (u) {
@@ -102,11 +116,11 @@ function show(o) {
   $('#noimg').hidden = !s.img;
   for (const k of ['size', 'name', 'nature', 'talk', 'vol', 'pitch', 'speed']) if (c0 !== s.char || document.activeElement !== $('#' + k)) $('#' + k).value = s[k];
   $('#words').checked = s.words;
-  for (const k of ['walk', 'find', 'deep']) $('#' + k).checked = s[k];
+  for (const k of ['walk', 'find', 'deep', 'again']) $('#' + k).checked = s[k];
 }
 for (const k of ['name', 'nature', 'talk']) $('#' + k).onchange = e => save({ [k]: e.target.value });
 for (const k of ['size', 'vol', 'pitch', 'speed']) $('#' + k).oninput = e => save({ [k]: +e.target.value });
-for (const k of ['words', 'walk', 'find', 'deep']) $('#' + k).onchange = e => save({ [k]: e.target.checked });
+for (const k of ['words', 'walk', 'find', 'deep', 'again']) $('#' + k).onchange = e => save({ [k]: e.target.checked });
 $('#try').onclick = () => {
   $('#noV').hidden = s.voice !== 'win' || localVoices().length > 0;
   sound(s, 'やっほー！いっしょに遊ぼう！', 'happy');

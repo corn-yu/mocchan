@@ -65,7 +65,9 @@ function say(o) {
   if (o.mood) feel(o.mood);
   mo.classList.toggle('talk', !!o.t && !o.done);
   if (!o.done) return;
-  speak(o.t, o.mood);
+  const heard = speak(o.t, o.mood);
+  if (o.own) byVoice = false;
+  else if (byVoice && st.s.again && !o.setup) Promise.resolve(heard).then(() => byVoice && !Mic.on && $('#bub').hidden === false && talkIn(6));
   if (o.setup) button('設定を開く', () => app.settings(), true);
   o.pages?.slice(0, 2).forEach((p, i) => button(`見たページ：${p}`, () => app.page(i)));
   if (o.eye) {
@@ -81,8 +83,49 @@ function say(o) {
 app.on('state', setState);
 app.on('say', say);
 app.on('mood', m => $('#bub').hidden && feel(m, m === 'sleepy' ? 60e3 : 8000));
-app.on('stop', () => (silence(), clearTimeout(hideT), shut(), feel('smile')));
+app.on('stop', () => ((byVoice = false), Mic.on?.stop?.(false), silence(), clearTimeout(hideT), shut(), feel('smile')));
 app.on('open', () => ask(true));
+/* ---------- by voice ---------- */
+let byVoice = false;
+async function talkIn(wait) {
+  if (Mic.on) return Mic.on.stop?.(true); // pressed again: that was all
+  if (!st.ears.ok) return say({ t: st.ears.pct != null ? `耳をダウンロード中だよ。あと少し待ってね（${st.ears.pct}%）` : '声を聞くには、耳の準備がいるんだ。設定の「声で話しかける」でできるよ。', mood: 'think', done: true, setup: true, plain: true });
+  silence();
+  walk = 0;
+  byVoice = true;
+  app.wakeEars();
+  const m = $('#mic');
+  m.setAttribute('aria-pressed', 'true');
+  clearTimeout(hideT);
+  $('#btns').replaceChildren();
+  $('#txt').textContent = '聞いてるよ…';
+  $('#bub').hidden = false;
+  mo.classList.add('ear');
+  feel('smile');
+  let pcm = null,
+    err = '';
+  try {
+    pcm = await listen(wait, (v, on) => {
+      mo.style.setProperty('--v', v);
+      if (on) $('#txt').textContent = 'うんうん…';
+    });
+  } catch (e) {
+    err = e.name === 'NotAllowedError' ? 'マイクが使えないみたい。Windowsの設定の「プライバシー」→「マイク」を見てね。' : 'マイクが見つからないよ。つながってるか見てね。';
+  }
+  m.setAttribute('aria-pressed', 'false');
+  mo.classList.remove('ear');
+  if (err) return (byVoice = false), say({ t: err, mood: 'think', done: true, plain: true });
+  const t = pcm && (await app.spoken(pcm.buffer));
+  if (!t) {
+    byVoice = false;
+    if (wait > 6) return say({ t: 'あれ、聞こえなかったよ。もう一回言って？', mood: 'think', done: true, plain: true });
+    return shut();
+  }
+  $('#txt').textContent = `「${t}」`;
+  app.talk(t, $('#eye').getAttribute('aria-pressed') === 'true');
+}
+$('#mic').onclick = () => talkIn(8);
+app.on('mic', () => talkIn(8));
 app.on('pt', n => {
   const e = document.createElement('div');
   e.className = 'pt';
@@ -115,6 +158,7 @@ $('#ask').onsubmit = e => {
   if (!t) return;
   $('#q').value = '';
   silence();
+  byVoice = false;
   app.talk(t, $('#eye').getAttribute('aria-pressed') === 'true');
 };
 $('#eye').onclick = e => e.target.setAttribute('aria-pressed', e.target.getAttribute('aria-pressed') !== 'true');
@@ -127,7 +171,9 @@ $('#bar').onclick = e => {
 };
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (busy) app.stop(), shut(), feel('smile');
+  byVoice = false;
+  if (Mic.on) Mic.on.stop?.(false);
+  else if (busy) app.stop(), shut(), feel('smile');
   else if (!$('#bub').hidden) shut(), silence();
   else ask(false);
 });

@@ -8,3 +8,7 @@ Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/)
 
 Electron (MIT) と electron-updater (MIT) を使っています。
 AI（Ollama と、その中のAI）は、このアプリに入っていません。使う人が自分でダウンロードします。
+
+声を聞くしくみ：sherpa-onnx (Apache License 2.0)、ONNX Runtime (MIT)
+声を聞くAI：reazonspeech-k2-v2 (Reazon Human Interaction Lab, Apache License 2.0)。使う人が設定の画面からダウンロードします。中身は変えていません。
+https://www.apache.org/licenses/LICENSE-2.0

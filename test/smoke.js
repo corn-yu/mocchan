@@ -1,13 +1,13 @@
 /* run by hand and in tests only, never packed into the app */
 const fs = require('node:fs'), T = require('node:os').tmpdir().replaceAll('\\', '/');
-module.exports = async ({ app, win, L, S, M, dir, peek, watch, quiet, start, digest, F, openSet, setWin }) => {
+module.exports = async ({ app, win, L, S, M, dir, peek, watch, quiet, start, digest, log, F, openSet, setWin }) => {
   const zz = ms => new Promise(r => setTimeout(r, ms)), js = c => win.webContents.executeJavaScript(c, true), out = [];
   const ok = (n, c) => { out.push((c ? 'PASS ' : 'FAIL ') + n); console.log('>>', out.at(-1)); fs.writeFileSync(dir + '/report.json', JSON.stringify(out, null, 1)); };
   const shot = async (n, w = win) => { for (let i = 0; i < 5; i++) try { return void await shot0(n, w); } catch (e) { await zz(500); } console.log('>> no picture', n); };
   const shot0 = async (n, w) => fs.writeFileSync(`${dir}/${n}.png`, (await w.webContents.capturePage()).toPNG());
   const until = async (f, n = 60) => { for (let i = 0; i < n; i++) { if (await f()) return true; await zz(100); } return false; };
   const opened = []; require('electron').shell.openExternal = async u => void opened.push(u);
-  setTimeout(() => { console.log('>> FAIL timeout'); app.exit(1); }, 140e3);
+  setTimeout(() => { console.log('>> FAIL timeout'); app.exit(1); }, 300e3);
   try {
     await zz(2000); const sw = setWin(), sj = c => sw.webContents.executeJavaScript(c, true);
     ok('first the start screen, no character yet', sw.isVisible() && !win.isVisible());
@@ -35,6 +35,10 @@ module.exports = async ({ app, win, L, S, M, dir, peek, watch, quiet, start, dig
     ok('watches together, without refusing or searching', L.watch && last().img && !last().wiki && (await txt()).startsWith('やったー')); await peek(true); await zz(300); ok('says something about it', (await txt()).startsWith('でっか') && last().n_img === 3 && L.movie.notes[0] === '城が出た'); await shot('6b-movie');
     await say('これなに？'); await until(() => !L.busy && last().t.includes('これなに')); await zz(300); ok('knows what was seen, does not search', last().notes && !last().wiki);
     await say('終わった！'); await until(() => !L.movie, 60); ok('ends', !L.watch && !L.movie);
+    // ears: fetched, then a recorded voice is played into a pretended microphone
+    openSet(); await sj("app.save({again:false,voice:'none'})"); await sj("document.querySelector('#ears button').click()"); ok('ears fetched', await until(() => sj("!!document.querySelector('#ears .ok')"), 900)); await sj("document.querySelector('#ears').scrollIntoView({block:'center'})"); await zz(300); await shot('7c-ears', sw); sw.hide();
+    await js("document.querySelector('#mic').click()"); await zz(700); ok('listens', await js("!!Mic.on")); await shot('6c-ear'); ok('heard right', await until(() => log().at(-2)?.t === '画面見えてる？' && log().at(-1).t.includes('いまは画面を見てない'), 300)); console.log('>>', JSON.stringify(log().at(-2))); ok('microphone is let go', await js("!Mic.on"));
+    await say('いいよ'); await until(() => !L.busy && last().t.includes('見えてる')); ok('a spoken yes counts', last().img === true);
     ok('earlier words go along', last().prev.length > 8 && last().prev.includes('ぼくは猫が好きって覚えて')); ok('talk is kept in a file', JSON.parse(fs.readFileSync(dir + '/user/talk.json', 'utf8')).length > 10); await digest(true); ok('learns by itself', M().facts.includes('StoneBlockで遊んでいる'));
     const n0 = JSON.parse(fs.readFileSync(T + '/seen.json')).length; await peek(true); ok('never looks while off', JSON.parse(fs.readFileSync(T + '/seen.json')).length === n0);
     watch(true); await peek(true); await zz(500); await shot('6-invite'); ok('invites', await js("document.querySelectorAll('#btns button').length===2")); ok('nothing opened by itself', opened.length === 0); ok('likes grow', M().likes[0] === 'お城');

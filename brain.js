@@ -37,6 +37,7 @@ const DEFAULTS = {
   kept: {},
   size: 96,
   img: '',
+  again: true, // goes on listening after an answer to something spoken
   deep: false, // thinks before it answers
   find: true, // may look things up
   joke: 'fun', // fun / normal / calm
@@ -140,6 +141,7 @@ function cleanSettings(o) {
   if (['none', 'win', 'mochi'].includes(o.voice)) d.voice = o.voice;
   if (['chibi', 'puni', 'fuwa', 'ko'].includes(o.kind)) d.kind = o.kind;
   if (typeof o.joke === 'string' && Object.hasOwn(JOKE, o.joke)) d.joke = o.joke;
+  d.again = o.again !== false;
   d.deep = o.deep === true;
   d.find = o.find !== false;
   d.words = o.words !== false;
@@ -183,6 +185,11 @@ function intent(t, movie) {
   if (/^(ねえ|ねぇ|ねー|あの)?[、,]?(これ|この)(って|は|なに|何|どう|どれ|見て|みて|わかる|読|の|、|[？?])/.test(t) && t.length < 40) return 'this';
   return '';
 }
+/* speech has no punctuation: a question gets its mark back, since much is decided by it */
+const spoken = t => {
+  t = str(t, 500).replace(/\s+/g, '');
+  return t && !/[。！？!?]$/.test(t) && /(の|か|かな|かね|だっけ|っけ|って|なに|何|誰|だれ|どこ|いつ|どう|見えてる|見える|知ってる|いい|ある|できる|すればいい|教えて)$/.test(t) && (asks(t) || /(見えてる|見える|知ってる|かな|っけ)$/.test(t)) ? t + '？' : t;
+};
 /* Looking things up is only for questions about facts; an AI decides that in the second place */
 const asks = t => /[？?]|(だれ|誰|なに|何|どこ|いつ|なぜ|なんで|どう|どれ|いくら|いくつ|とは|って人)|教えて|おしえて|知りたい|わかる/.test(t);
 
@@ -453,4 +460,4 @@ function differ(a, b) {
   return d / a.length / 255;
 }
 
-module.exports = { LOG, cleanLog, recent, recall, KEEP, keepMessages, readKeep, intent, asks, refuses, SCENE, sceneMessages, readScene, FIND, findMessages, readFind, wikiUrl, readWiki, pageUrl, foreign, dropForeign, fits, CHARS, SHOP, FOOD, FREE, change, cleanFriend, earn, level, buy, MOODS, DEFAULTS, EVERY, MODELS, LOOK, str, cleanSettings, pickModel, persona, chatMessages, lookMessages, readLook, inviteUrl, tidy, moodOf, asksToKeep, cleanMem, addTo, differ };
+module.exports = { spoken, LOG, cleanLog, recent, recall, KEEP, keepMessages, readKeep, intent, asks, refuses, SCENE, sceneMessages, readScene, FIND, findMessages, readFind, wikiUrl, readWiki, pageUrl, foreign, dropForeign, fits, CHARS, SHOP, FOOD, FREE, change, cleanFriend, earn, level, buy, MOODS, DEFAULTS, EVERY, MODELS, LOOK, str, cleanSettings, pickModel, persona, chatMessages, lookMessages, readLook, inviteUrl, tidy, moodOf, asksToKeep, cleanMem, addTo, differ };

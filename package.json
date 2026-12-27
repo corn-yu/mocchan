@@ -1,7 +1,7 @@
 {
   "name": "mochi-friend",
   "productName": "もっちゃん",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "画面を見て話す、ちっちゃいお餅",
   "author": "mochi-friend",
   "private": true,
@@ -26,11 +26,14 @@
       "search.js",
       "preload.js",
       "update.js",
+      "hear.js",
+      "hear-worker.js",
       "ui/**",
       "assets/**",
       "package.json",
       "!test/**",
-      "NOTICES.txt"
+      "NOTICES.txt",
+      "!**/sherpa-onnx-linux-*/**"
     ],
     "electronLanguages": [
       "ja",
@@ -47,10 +50,14 @@
         "to": "app-update.yml"
       }
     ],
-    "publish": null
+    "publish": null,
+    "asarUnpack": [
+      "**/node_modules/sherpa-onnx*/**"
+    ]
   },
   "dependencies": {
-    "electron-updater": "6.8.11"
+    "electron-updater": "6.8.11",
+    "sherpa-onnx-node": "2.0.4"
   },
   "homepage": "https://corn-yu.github.io/mocchan/"
 }

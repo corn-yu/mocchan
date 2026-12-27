@@ -5,11 +5,15 @@ const fs = require('node:fs'),
   { execFile } = require('node:child_process');
 const B = require('./brain.js'),
   { search } = require('./search.js'),
-  U = require('./update.js');
+  U = require('./update.js'),
+  Ears = require('./hear.js');
 
 const arg = k => process.argv.find(a => a.startsWith(k))?.slice(k.length) || '';
 const TEST = app.isPackaged ? '' : arg('--test=');
+const EARS = (!app.isPackaged && arg('--ears=')) || 'https://github.com/corn-yu/mocchan/releases/download/hearing-1/';
 const WIKI = !app.isPackaged && arg('--wiki=');
+const MIC = !app.isPackaged && arg('--mic=');
+if (MIC) for (const [k, v] of [['use-fake-device-for-media-stream'], ['use-file-for-fake-audio-capture', MIC + '%noloop']]) app.commandLine.appendSwitch(k, v);
 const API = (!app.isPackaged && arg('--api=')) || 'http://127.0.0.1:11434';
 // a fixed place, whatever the app is called: what it remembers must outlive a new name
 app.setPath('userData', TEST ? path.join(TEST, 'user') : path.join(app.getPath('appData'), 'おもち'));
@@ -37,7 +41,7 @@ let S, M, F, begun = false, log = [];
 const L = { watch: false, hush: false, busy: null, last: 0, spoke: 0, noInvite: 0, small: null, gpu: null, pull: null };
 const tell = (k, v) => win && !win.isDestroyed() && win.webContents.send(k, v);
 const state = () => {
-  const o = { s: S, watch: L.watch, movie: !!L.movie, hush: L.hush, busy: !!L.busy, upd: L.upd || null, ver: app.getVersion(), begun, f: { ...F, lv: B.level(F) } };
+  const o = { s: S, watch: L.watch, movie: !!L.movie, hush: L.hush, busy: !!L.busy, ears: Ears.now(), upd: L.upd || null, ver: app.getVersion(), begun, f: { ...F, lv: B.level(F) } };
   tell('state', o);
   if (setWin && !setWin.isDestroyed()) setWin.webContents.send('state', o);
   tray?.setContextMenu(menu());
@@ -232,9 +236,33 @@ const startMovie = () => {
   state();
   return true;
 };
+function invited(yes) {
+  const i = L.invite;
+  L.invite = null;
+  if (!i) return;
+  if (yes === true) return got('together'), void shell.openExternal(B.inviteUrl(i));
+  L.noInvite = Date.now() + 40 * 60e3;
+}
+function eye(how) {
+  const t = L.asked;
+  L.asked = null;
+  if (!t || (how !== 'once' && how !== 'on')) return;
+  if (how === 'on') watch(true);
+  log = log.slice(0, -2); // asked again right away, now with the picture
+  return talk(t, true);
+}
 async function talk(text, withScreen) {
   text = B.str(text, 1000);
   if (!text) return;
+  // an answer to its own question: may I look? shall we watch that?
+  const yes = /^(うん|いいよ|いいね|はい|おっけ|オッケ|ok|どうぞ|見て|見る|見たい)/i.test(text) && text.length < 14,
+    nope = /^(いや|ううん|だめ|ダメ|やだ|今はいい|いらない|やめ)/.test(text) && text.length < 14;
+  if (L.asked && yes) return eye('once');
+  if (L.asked && nope) L.asked = null;
+  if (L.invite && (yes || nope)) {
+    invited(yes);
+    if (yes) return tell('say', { t: 'やった！開いたよ。いっしょに見よう！', mood: 'happy', done: true, plain: true });
+  }
   const want = B.intent(text, !!L.movie),
     start = want === 'together' && startMovie(),
     end = want === 'end' && L.movie,
@@ -454,6 +482,20 @@ const menu = () =>
     { label: '終了', click: () => app.quit() },
   ]);
 
+/* for the test of the finished app: fetches the ears, lets them hear a recording and writes down what they heard */
+async function hearTest(f) {
+  let t;
+  try {
+    await Ears.get();
+    const b = fs.readFileSync(f).subarray(44),
+      p = Float32Array.from({ length: b.length >> 1 }, (_, i) => b.readInt16LE(i * 2) / 32768);
+    t = await Ears.words(p.buffer);
+  } catch (e) {
+    t = 'error ' + e.message;
+  }
+  fs.writeFileSync(path.join(app.getPath('temp'), 'mocchan-heard.txt'), t + ' ' + JSON.stringify(Ears.now()));
+  app.exit(0);
+}
 app.on('second-instance', () => win && openSet());
 app.on('before-quit', () => (quitting = true));
 app.on('window-all-closed', () => {});
@@ -462,6 +504,10 @@ app.whenReady().then(() => {
   M = B.cleanMem(load('memory.json'));
   F = B.cleanFriend(load('friend.json'));
   log = B.cleanLog(load('talk.json'));
+  Ears.start(path.join(app.getPath('userData'), 'hearing'), EARS, () => state());
+  if (arg('--hear-test=')) return hearTest(arg('--hear-test='));
+  // only the character itself may listen, and nothing here may ask for anything else
+  require('electron').session.defaultSession.setPermissionRequestHandler((w, k, ok, d) => ok(k === 'media' && w === win?.webContents && !d.mediaTypes?.includes('video')));
   make();
   openSet();
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets/tray.png')));
@@ -474,6 +520,7 @@ app.whenReady().then(() => {
     win.focus();
     tell('open');
   });
+  globalShortcut.register('Control+Shift+Space', () => begun && (showIt(), tell('mic')));
   screen.on('display-metrics-changed', () => begun && win.isVisible() && showIt());
   setInterval(peek, 5000);
   setInterval(digest, 7000);
@@ -496,25 +543,18 @@ on('pull', () => void pull());
 on('getAI', () => shell.openExternal('https://ollama.com/download/windows'));
 on('talk', (t, scr) => talk(t, scr === true));
 on('movie', () => (L.movie ? talk('ここまでにしよう', true) : talk('一緒に動画見よう！', true)));
-on('eye', how => {
-  const t = L.asked;
-  L.asked = null;
-  if (!t || (how !== 'once' && how !== 'on')) return;
-  if (how === 'on') watch(true);
-  log = log.slice(0, -2); // asked again right away, now with the picture
-  return talk(t, true);
+on('eye', how => eye(how));
+on('ears', () => void Ears.get());
+on('spoken', async pcm => {
+  if (!(pcm instanceof ArrayBuffer) || pcm.byteLength % 4 || pcm.byteLength > 30 * 16000 * 4 || !Ears.has()) return '';
+  return B.spoken(await Ears.words(pcm).catch(() => ''));
 });
+on('wakeEars', () => Ears.has() && void Ears.words(null).catch(() => {}));
 on('stop', () => void L.busy?.abort());
 on('watch', v => watch(v === true));
 on('quiet', v => quiet(v === true));
 on('settings', openSet);
-on('invite', yes => {
-  const i = L.invite;
-  L.invite = null;
-  if (!i) return;
-  if (yes === true) return got('together'), void shell.openExternal(B.inviteUrl(i));
-  L.noInvite = Date.now() + 40 * 60e3;
-});
+on('invite', yes => invited(yes));
 on('page', i => {
   const p = Number.isInteger(i) && L.pages?.[i];
   if (p) shell.openExternal(p.url); // https only, see search.js

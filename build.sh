@@ -3,6 +3,8 @@
 set -e
 cd "$(dirname "$0")"
 rm -rf dist
+# the ears are different for every system: npm brings only those of this one
+[ -d node_modules/sherpa-onnx-win-x64 ] || ( cd "$(mktemp -d)"; npm pack sherpa-onnx-win-x64@2.0.4 >/dev/null 2>&1; tar xzf *.tgz; mv package "$OLDPWD/node_modules/sherpa-onnx-win-x64" )
 npx electron-builder --win dir --x64 --publish never "$@" >eb.log 2>&1 || { tail -20 eb.log; exit 1; }
 rm -f eb.log
 ( cd dist/win-unpacked

@@ -59,3 +59,4 @@ t('remembers the talk', () => {
   a.ok(B.recent([{ t: 'あ'.repeat(900) }, ...Array.from({ length: 10 }, () => ({ t: 'い'.repeat(400) }))].map(e => ({ me: true, ...e }))).length < 9);
   a.deepEqual(B.readKeep('{"facts":["猫が好き","電話は090","这个"],"promises":["明日マイクラをする"]}'), ['猫が好き', '約束：明日マイクラをする']); a.deepEqual(B.readKeep('x'), []);
 });
+t('speech gets its question marks', () => { for (const [x, y] of [['画面見えてる', '画面見えてる？'], ['あしたの天気を教えて', 'あしたの天気を教えて？'], ['ストーンブロック四の最初って何すればいい', 'ストーンブロック四の最初って何すればいい？'], ['やっほー', 'やっほー'], ['これ一緒に見よう', 'これ一緒に見よう'], ['すごくいい', 'すごくいい']]) a.equal(B.spoken(x), y); });

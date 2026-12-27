@@ -24,3 +24,4 @@ button:hover{background:#ffdcbd}button:focus-visible,input:focus-visible{outline
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 .pt{position:absolute;top:-6px;right:78%;font-weight:700;font-size:14px;color:#8a4a12;background:#ffe39b;border-radius:99px;padding:0 9px;line-height:1.6;pointer-events:none;animation:up 1.8s ease-out forwards}@keyframes up{to{transform:translateY(-26px);opacity:0}}
 #btns button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mic{display:grid;place-items:center;padding:6px 10px!important}#mic svg{display:block}#mo.ear svg,#mo.ear img{filter:drop-shadow(0 0 calc(3px + var(--v,0)*12px) #ffd45e) drop-shadow(0 0 2px #f08a5d)}
