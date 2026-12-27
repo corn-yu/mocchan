@@ -77,13 +77,13 @@ const day = (t = new Date()) => `${t.getFullYear()}-${t.getMonth() + 1}-${t.getD
 /* ---------- looking things up ---------- */
 const FIND = { type: 'object', properties: { need: { type: 'boolean' }, q: { type: 'string' } }, required: ['need', 'q'] };
 const findMessages = (log, text, title) => [
-  { role: 'system', content: '相手の言葉を読んで、百科事典で調べたほうが正しく答えられるかをJSONで答える。need：人・もの・場所・作品・出来事・言葉の意味・しくみなど、事実をたずねているときだけtrue。あいさつ、雑談、冗談、気持ち、お願いはfalse。q：調べるものの名前だけを短い日本語で（例：「織田信長ってだれ？」→「織田信長」）。いらなければ空。' },
+  { role: 'system', content: '相手の言葉を読んで、ネットで調べたほうが正しく答えられるかをJSONで答える。need：ゲームの攻略や作り方、人、もの、場所、作品、ニュース、天気、発売日、値段、言葉の意味、しくみなど、事実をたずねているときはtrue。あいさつ、雑談、冗談、気持ち、お願い、計算はfalse。q：検索する言葉。大事な言葉を2〜5個、空白で区切る。画面の名前からゲームや作品がわかれば、その名前も入れる（例：「このボスどう倒すの？」→「ゲーム名 ボス名 倒し方」）。相手の名前や住所などは入れない。いらなければ空。' },
   { role: 'user', content: `${log.slice(-2).map(e => (e.me ? '相手' : 'あなた') + '：' + e.t.slice(0, 120)).join('\n')}\n${title ? `（画面：${title}）\n` : ''}相手：${text}` },
 ];
 const readFind = t => {
   try {
     const o = JSON.parse(t),
-      q = o.need === true ? str(o.q, 40) : '';
+      q = o.need === true ? str(o.q, 60) : '';
     return q && !foreign(q) && !/\d{7,}|@/.test(q) ? q : ''; // no numbers or addresses go out
   } catch (e) {
     return '';

@@ -3,7 +3,8 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, screen, shell, desktopCapturer,
 const fs = require('node:fs'),
   path = require('node:path'),
   { execFile } = require('node:child_process');
-const B = require('./brain.js');
+const B = require('./brain.js'),
+  { search } = require('./search.js');
 
 const arg = k => process.argv.find(a => a.startsWith(k))?.slice(k.length) || '';
 const TEST = app.isPackaged ? '' : arg('--test=');
@@ -187,8 +188,7 @@ async function find(text, name) {
   const q = B.readFind(await think(B.findMessages(log, text, name), { format: B.FIND, cool: true, ms: 60e3 }));
   if (!q) return null;
   tell('say', { t: `「${q}」を調べてみるね…`, mood: 'think', plain: true });
-  const r = await fetch(WIKI ? WIKI + '?q=' + encodeURIComponent(q) : B.wikiUrl(q), { headers: { 'User-Agent': `mocchan/${app.getVersion()} (personal desktop app)` }, signal: AbortSignal.timeout(8000) });
-  return B.readWiki(r.ok ? await r.json() : null);
+  return (await search(q, WIKI)).pages;
 }
 
 /* ---------- talking ---------- */
@@ -232,7 +232,8 @@ async function talk(text, withScreen) {
       found = await t;
       if (no !== L.no || mine.signal.aborted) return;
     }
-    const m = B.chatMessages(S, M, log, text, shot?.jpg, name, found),
+    // a picture takes much of the room the AI has, so fewer pages go with it
+    const m = B.chatMessages(S, M, log, text, shot?.jpg, name, found?.slice(0, shot ? 2 : 4)),
       go = cool => {
         const p = think(m, { cool, deep: S.deep, each: t => ((started ||= !!t), L.busy === mine && t && !B.foreign(t) && tell('say', { t })) });
         mine = L.busy;
@@ -255,8 +256,8 @@ async function talk(text, withScreen) {
     keep(true, text);
     got('talk');
     keep(false, a);
-    L.pages = (found || []).map(p => p.title);
-    tell('say', { t: a, mood: B.moodOf(a), done: true, pages: L.pages });
+    L.pages = found || [];
+    tell('say', { t: a, mood: B.moodOf(a), done: true, pages: L.pages.map(p => `${p.title}（${new URL(p.url).hostname.replace(/^www\./, '')}）`) });
   } catch (e) {
     if (mine?.signal.aborted) return;
     const w = why(e);
@@ -423,8 +424,8 @@ on('invite', yes => {
   L.noInvite = Date.now() + 40 * 60e3;
 });
 on('page', i => {
-  const t = Number.isInteger(i) && L.pages?.[i];
-  if (t) shell.openExternal(B.pageUrl(t));
+  const p = Number.isInteger(i) && L.pages?.[i];
+  if (p) shell.openExternal(p.url); // https only, see search.js
 });
 on('save', o => {
   if (!o || typeof o !== 'object') return;
