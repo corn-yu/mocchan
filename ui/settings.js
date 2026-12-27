@@ -199,7 +199,11 @@ async function prep(p) {
   }
   out.push(l);
   if (r.models.some(m => m.id === r.want && !m.fits)) out.push(el('p', '選んでいるAIは、グラボに入りきりません。返事に1分以上かかることがあります。「おすすめ」がいちばん快適です。', 'warn'));
-  if (!r.up) {
+  if (r.up && r.broken) {
+    const x = el('button', 'Ollamaのページを開く', 'go');
+    x.onclick = () => app.getAI();
+    out.push(el('p', 'Ollamaの中のファイルがなくなっていて、AIが動きません。もう一度ダウンロードして、上から入れ直してください。AIや、覚えたことは消えません。入れ直したら、キャラに話しかけてみてください。', 'warn'), x);
+  } else if (!r.up) {
     const x = el('button', '1. Ollamaのページを開く', 'go');
     x.onclick = () => app.getAI();
     out.push(el('p', 'Ollamaは、AIをパソコンの中で動かす無料のソフトです。ダウンロードして入れたら、この画面に戻ってください。自動で次に進みます。'), x);

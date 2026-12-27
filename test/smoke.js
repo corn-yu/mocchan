@@ -42,6 +42,8 @@ module.exports = async ({ app, win, L, S, M, dir, peek, watch, quiet, start, dig
     await sj("app.save({again:true})"); await js("byVoice=true;say({t:'これは読んでいる途中の返事だよ。',mood:'smile',done:true})"); await zz(900);
     ok('answer stays while it listens on', await js("!!Mic.on&&document.querySelector('#txt').textContent.includes('読んでいる途中')&&!document.querySelector('#lis').hidden")); await shot('6d-again'); await js("Mic.on.stop(false)"); await zz(300);
     ok('and after it stopped listening', await js("!Mic.on&&!document.querySelector('#bub').hidden&&document.querySelector('#txt').textContent.includes('読んでいる途中')&&document.querySelector('#lis').hidden")); await sj("app.save({again:false})");
+    await say('こわれたかな'); await until(async () => (await js("document.querySelector('#txt').textContent")).includes('入れ直す')); ok('tells what is broken', L.broken && await sj("app.ready().then(r=>r.broken)"));
+    await say('もどったね'); await until(() => !L.busy && !L.broken); ok('and forgets it when it works again', !L.broken);
     ok('earlier words go along', last().prev.length > 8 && last().prev.includes('ぼくは猫が好きって覚えて')); ok('talk is kept in a file', JSON.parse(fs.readFileSync(dir + '/user/talk.json', 'utf8')).length > 10); await digest(true); ok('learns by itself', M().facts.includes('StoneBlockで遊んでいる'));
     const n0 = JSON.parse(fs.readFileSync(T + '/seen.json')).length; await peek(true); ok('never looks while off', JSON.parse(fs.readFileSync(T + '/seen.json')).length === n0);
     watch(true); await peek(true); await zz(500); await shot('6-invite'); ok('invites', await js("document.querySelectorAll('#btns button').length===2")); ok('nothing opened by itself', opened.length === 0); ok('likes grow', M().likes[0] === 'お城');

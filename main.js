@@ -77,7 +77,7 @@ function gpu() {
 async function ready() {
   const g = await gpu(),
     want = S.model || B.pickModel(g.mb);
-  const o = { gpu: g, want, best: B.pickModel(g.mb), models: B.MODELS.map(m => ({ ...m, fits: B.fits(m.vram, g.mb) })), up: false, has: false, pull: L.pull };
+  const o = { gpu: g, want, best: B.pickModel(g.mb), models: B.MODELS.map(m => ({ ...m, fits: B.fits(m.vram, g.mb) })), up: false, has: false, broken: !!L.broken, pull: L.pull };
   try {
     const r = await (await ask('/api/tags', null, 3000)).json();
     o.up = true;
@@ -152,7 +152,11 @@ async function think(messages, opt = {}) {
         t += o.message?.content || '';
         opt.each(B.tidy(t));
       });
+    L.broken = false;
     return c.signal.aborted ? null : t;
+  } catch (e) {
+    if (broken(e)) L.broken = true;
+    throw e;
   } finally {
     if (L.busy === c) L.busy = null;
     state();
@@ -220,8 +224,14 @@ async function digest(now = false) {
     if (l.filter(f => B.addTo(M.facts, f, 60)).length) store('memory.json', M);
   } catch (e) {}
 }
+/* Ollama answers, but parts of it are gone (seen once: llama-server.exe had vanished, nobody knows why) */
+const broken = e => e.status === 500 && /binary not found|no such file|cannot find/i.test(e.message);
 const why = e =>
-  e.status === 404
+  broken(e)
+    ? { setup: true, t: 'Ollamaのファイルがなくなってるみたい。Ollamaを入れ直すと直るよ。設定の画面を見てね。' }
+    : /memory|VRAM|allocat/i.test(e.message)
+      ? { t: 'グラボがいっぱいで考えられないよ。ゲームやほかのアプリを閉じてから、もう一回聞いてくれる？' }
+      : e.status === 404
     ? { setup: true, t: 'まだAIの準備ができてないみたい。準備の画面を見てね。' }
     : e.cause?.code === 'ECONNREFUSED' || /fetch failed/.test(e.message)
       ? { setup: true, t: '頭の中のAIが動いてないみたい。準備の画面を見てね。' }

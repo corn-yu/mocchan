@@ -7,6 +7,7 @@ if(q.url.startsWith('/web/'))return 'id' in o?(r.setHeader('content-type','appli
 if(q.url==='/api/chat'&&o.format?.properties?.need)return r.end(JSON.stringify({message:{content:JSON.stringify({need:o.messages.at(-1).content.includes('黒曜石'),q:'黒曜石'})}}));
 if(q.url==='/api/chat'){const u=o.messages.at(-1);if(u.images)fs.writeFileSync(T+'/seen.jpg',Buffer.from(u.images[0],'base64'));seen.push({img:!!u.images,think:o.think,fmt:!!o.format,n:o.messages.length,prev:o.messages.slice(1,-1).map(m=>m.content.slice(0,30)),t:u.content.split('【相手の言葉】\n').pop().slice(0,40),n_img:(u.images||[]).length,see:!u.content.includes('見えていない'),notes:u.content.includes('城が出た'),wiki:u.content.includes('火山岩')});fs.writeFileSync(T+'/seen.json',JSON.stringify(seen));
  if(u.content.includes('のんびり'))await z(7000);
+ if(u.content.includes('こわれた')){r.statusCode=500;return r.end('{"error":"error starting llama-server: llama-server binary not found (checked: C:)"}')}
  if(!has){r.statusCode=404;return r.end('{"error":"model not found"}')}
  if(o.format?.properties?.facts)return r.end(JSON.stringify({message:{content:JSON.stringify({facts:['StoneBlockで遊んでいる'],promises:[]})}}));
  if(o.format?.properties?.scene)return r.end(JSON.stringify({message:{content:JSON.stringify({scene:'城が出た',speak:true,say:'でっか！これ何日かかったんだろ',mood:'surprised'})}}));
