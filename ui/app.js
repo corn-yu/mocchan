@@ -31,6 +31,9 @@ function setState(o) {
   st = o;
   busy = o.busy;
   $('#badge').hidden = !o.watch || o.hush;
+  $('#badge').textContent = o.movie ? 'いっしょに見てる' : '見てるよ';
+  $('[data-a=movie]').textContent = o.movie ? '見おわる' : '一緒に見る';
+  $('[data-a=movie]').setAttribute('aria-pressed', o.movie);
   const w = $('[data-a=watch]'),
     q = $('[data-a=quiet]');
   w.textContent = o.watch ? '画面を見てる' : '画面を見ていい';
@@ -65,11 +68,15 @@ function say(o) {
   speak(o.t, o.mood);
   if (o.setup) button('設定を開く', () => app.settings(), true);
   o.pages?.slice(0, 2).forEach((p, i) => button(`見たページ：${p}`, () => app.page(i)));
+  if (o.eye) {
+    button('1回だけ見せる', () => app.eye('once'), true);
+    button('ずっと見てていい', () => app.eye('on'));
+  }
   if (o.invite) {
     button(o.invite.where === 'youtube' ? `YouTubeで見る：${o.invite.q}` : `調べる：${o.invite.q}`, () => (app.invite(true), feel('happy', 4000), shut()), true);
     button('今はいい', () => (app.invite(false), shut()));
   }
-  hideT = setTimeout(() => (shut(), feel('smile'), o.invite && app.invite(false)), (o.invite || o.setup || o.pages?.length ? 25e3 : 7e3) + o.t.length * 130);
+  hideT = setTimeout(() => (shut(), feel('smile'), o.invite && app.invite(false)), (o.invite || o.eye || o.setup || o.pages?.length ? 25e3 : 7e3) + o.t.length * 130);
 }
 app.on('state', setState);
 app.on('say', say);
@@ -114,6 +121,7 @@ $('#eye').onclick = e => e.target.setAttribute('aria-pressed', e.target.getAttri
 $('#bar').onclick = e => {
   const a = e.target.dataset?.a;
   if (a === 'watch') app.watch(!st.watch);
+  else if (a === 'movie') app.movie();
   else if (a === 'quiet') app.quiet(!st.hush);
   else if (a) app.settings();
 };

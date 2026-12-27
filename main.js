@@ -37,7 +37,7 @@ let S, M, F, begun = false, log = [];
 const L = { watch: false, hush: false, busy: null, last: 0, spoke: 0, noInvite: 0, small: null, gpu: null, pull: null };
 const tell = (k, v) => win && !win.isDestroyed() && win.webContents.send(k, v);
 const state = () => {
-  const o = { s: S, watch: L.watch, hush: L.hush, busy: !!L.busy, upd: L.upd || null, ver: app.getVersion(), begun, f: { ...F, lv: B.level(F) } };
+  const o = { s: S, watch: L.watch, movie: !!L.movie, hush: L.hush, busy: !!L.busy, upd: L.upd || null, ver: app.getVersion(), begun, f: { ...F, lv: B.level(F) } };
   tell('state', o);
   if (setWin && !setWin.isDestroyed()) setWin.webContents.send('state', o);
   tray?.setContextMenu(menu());
@@ -209,9 +209,28 @@ const why = e =>
       : e.name === 'AbortError'
         ? { t: '考えるのに時間がかかりすぎちゃった。もう一回聞いてくれる？' }
         : { t: 'うーん、うまく考えられなかった。もう一回聞いてくれる？' };
+const startMovie = () => {
+  if (L.movie) return false;
+  if (L.hush) quiet(false);
+  watch(true);
+  L.movie = { notes: [], at: Date.now(), last: Date.now() };
+  state();
+  return true;
+};
 async function talk(text, withScreen) {
   text = B.str(text, 1000);
   if (!text) return;
+  const want = B.intent(text, !!L.movie),
+    start = want === 'together' && startMovie(),
+    end = want === 'end' && L.movie,
+    movie = L.movie;
+  if (want === 'show') withScreen = true;
+  if (!withScreen && !L.watch && (want === 'seeing' || want === 'this')) {
+    // it cannot see anything now: said by the program, since the AI would make something up
+    L.busy?.abort();
+    L.asked = text;
+    return tell('say', { t: want === 'seeing' ? 'ううん、いまは画面を見てないよ。見せてくれる？' : 'どれどれ？画面を見てもいい？', mood: 'think', done: true, eye: true, plain: true });
+  }
   L.busy?.abort();
   L.spoke = Date.now();
   const no = (L.no = (L.no || 0) + 1); // a newer question replaces this one
@@ -226,7 +245,7 @@ async function talk(text, withScreen) {
     if (no !== L.no) return;
     L.busy?.abort();
     let found = null;
-    if (S.find && text.length > 3 && !f) {
+    if (S.find && !f && (want === 'find' || (!want && !movie && text.length > 3 && B.asks(text)))) {
       const t = find(text, name).catch(() => null);
       mine = L.busy;
       tell('say', { t: '', mood: 'think' });
@@ -234,9 +253,9 @@ async function talk(text, withScreen) {
       if (no !== L.no || mine.signal.aborted) return;
     }
     // a picture takes much of the room the AI has, so fewer pages go with it
-    const m = B.chatMessages(S, M, log, text, shot?.jpg, name, found?.slice(0, shot ? 2 : 4)),
+    const m = B.chatMessages(S, M, log, text, shot?.jpg, name, found?.slice(0, shot ? 2 : 4), { movie: !!movie, notes: movie?.notes, start, end: !!end, seeing: want === 'seeing' }),
       go = cool => {
-        const p = think(m, { cool, deep: S.deep, each: t => ((started ||= !!t), L.busy === mine && t && !B.foreign(t) && tell('say', { t })) });
+        const p = think(m, { cool, deep: S.deep, each: t => ((started ||= !!t), L.busy === mine && t && !B.foreign(t) && !(movie && B.refuses(t)) && tell('say', { t })) });
         mine = L.busy;
         return p;
       },
@@ -252,6 +271,7 @@ async function talk(text, withScreen) {
     if (mine.signal.aborted) return;
     if (a && B.foreign(a)) a = B.tidy(await go(true)); // said again, more carefully
     if (B.foreign(a)) a = B.dropForeign(a);
+    if ((start || movie || want === 'seeing') && B.refuses(a)) a = start ? 'やったー、見よう見よう！画面、ちゃんと見てるよ。' : end ? 'おもしろかったね！また一緒に見よう。' : 'ちゃんと見てるよ！つづき、つづき！';
     if (mine.signal.aborted) return;
     if (!a) throw new Error('empty');
     keep(true, text);
@@ -265,9 +285,44 @@ async function talk(text, withScreen) {
     tell('say', { t: w.t, mood: 'think', done: true, setup: w.setup });
   }
   L.spoke = Date.now();
+  if (end) watch(false);
 }
 /* now and then, on its own: a thought about what is on the screen, or an invitation */
+async function movieLook(now = false) {
+  const m = L.movie,
+    gap = { quiet: 90, normal: 45, much: 25, never: 90 }[S.chat] * 1000;
+  if (L.hush || L.busy || L.pull || L.looking) return;
+  if (!now && (Date.now() - m.last < gap || Date.now() - L.spoke < 15e3)) return;
+  if (Date.now() - m.at > 4 * 3600e3) return watch(false); // forgotten
+  L.looking = true;
+  try {
+    const shots = [];
+    let small = null;
+    for (let i = 0; i < 3; i++) {
+      const s = await look().catch(() => null);
+      if (L.movie !== m || L.busy) return;
+      if (s) shots.push(s.jpg), (small = s.small);
+      if (i < 2) await new Promise(r => setTimeout(r, now ? 50 : 2000));
+    }
+    m.last = Date.now();
+    if (!shots.length || (B.differ(m.small, small) < 0.004 && !now)) return; // paused
+    m.small = small;
+    const p = think(B.sceneMessages(S, M, log, shots, await title(), m.notes), { format: B.SCENE }),
+      mine = L.busy,
+      r = B.readScene(await p);
+    if (!r || mine.signal.aborted || L.movie !== m || L.hush) return;
+    if (r.scene && r.scene !== m.notes.at(-1)) m.notes = [...m.notes, r.scene].slice(-30);
+    if (!r.say || log.some(e => !e.me && e.t === r.say)) return tell('mood', r.mood);
+    keep(false, r.say);
+    L.spoke = Date.now();
+    tell('say', { t: r.say, mood: r.mood, done: true, own: true });
+  } catch (e) {
+  } finally {
+    L.looking = false;
+  }
+}
 async function peek(now = false) {
+  if (begun && L.movie) return movieLook(now);
   const every = B.EVERY[S.chat] * 1000;
   if (!begun || !L.watch || L.hush || L.busy || L.pull) return;
   if (!now && (Date.now() - L.last < every || Date.now() - L.spoke < Math.min(every, 60e3))) return;
@@ -299,6 +354,7 @@ async function peek(now = false) {
 const quiet = on => {
   L.hush = on;
   if (on) {
+    L.movie = null;
     L.busy?.abort();
     tell('stop');
     wake(false); // the card is free for a game again
@@ -307,6 +363,7 @@ const quiet = on => {
 };
 const watch = on => {
   L.watch = on;
+  if (!on) L.movie = null;
   L.last = Number.isFinite(B.EVERY[S.chat]) ? Date.now() - B.EVERY[S.chat] * 1000 + 20e3 : 0; // the first look after 20 seconds
   L.small = null;
   if (!on) L.busy?.abort();
@@ -417,6 +474,14 @@ on('ready', ready);
 on('pull', () => void pull());
 on('getAI', () => shell.openExternal('https://ollama.com/download/windows'));
 on('talk', (t, scr) => talk(t, scr === true));
+on('movie', () => (L.movie ? talk('ここまでにしよう', true) : talk('一緒に動画見よう！', true)));
+on('eye', how => {
+  const t = L.asked;
+  L.asked = null;
+  if (!t || (how !== 'once' && how !== 'on')) return;
+  if (how === 'on') watch(true);
+  return talk(t, true);
+});
 on('stop', () => void L.busy?.abort());
 on('watch', v => watch(v === true));
 on('quiet', v => quiet(v === true));

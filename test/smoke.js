@@ -7,7 +7,7 @@ module.exports = async ({ app, win, L, S, M, dir, peek, watch, quiet, start, F, 
   const shot0 = async (n, w) => fs.writeFileSync(`${dir}/${n}.png`, (await w.webContents.capturePage()).toPNG());
   const until = async (f, n = 60) => { for (let i = 0; i < n; i++) { if (await f()) return true; await zz(100); } return false; };
   const opened = []; require('electron').shell.openExternal = async u => void opened.push(u);
-  setTimeout(() => { console.log('>> FAIL timeout'); app.exit(1); }, 98e3);
+  setTimeout(() => { console.log('>> FAIL timeout'); app.exit(1); }, 140e3);
   try {
     await zz(2000); const sw = setWin(), sj = c => sw.webContents.executeJavaScript(c, true);
     ok('first the start screen, no character yet', sw.isVisible() && !win.isVisible());
@@ -20,7 +20,10 @@ module.exports = async ({ app, win, L, S, M, dir, peek, watch, quiet, start, F, 
     await js("document.querySelector('#mo').click()"); await zz(600); ok('a press opens the box', !(await js("document.querySelector('#ask').hidden")));
     const say = async (t, e) => js(`document.querySelector('#eye').setAttribute('aria-pressed','${!!e}');document.querySelector('#q').value=${JSON.stringify(t)};document.querySelector('#ask').requestSubmit()`);
     const last = () => JSON.parse(fs.readFileSync(T + '/seen.json', 'utf8')).at(-1);
-    await say('これなに？'); ok('answers', await until(() => js("document.querySelector('#txt').textContent.endsWith('思うな。')"))); ok('no picture unasked', last().img === false && last().think === false); await zz(200); await shot('4-answer');
+    await say('水車すきなんだ'); ok('answers', await until(() => js("document.querySelector('#txt').textContent.endsWith('思うな。')"))); ok('no picture unasked', last().img === false && last().think === false); await zz(200); await shot('4-answer');
+    const txt = () => js("document.querySelector('#txt').textContent"), n9 = JSON.parse(fs.readFileSync(T + '/seen.json', 'utf8')).length;
+    await say('じゃあ画面見えてる？'); await zz(500); ok('does not pretend to see', (await txt()).includes('いまは画面を見てない') && JSON.parse(fs.readFileSync(T + '/seen.json', 'utf8')).length === n9); await shot('4c-eye');
+    await js("document.querySelector('#btns .go').click()"); await until(() => last().t.includes('見えてる')); await until(() => !L.busy); ok('shown once', last().img && last().see && !L.watch);
     await say('画面のこれは？', true); ok('picture when asked', await until(() => last().img && last().img)); await zz(1500);
     await say('ぼくは猫が好きって覚えて'); await zz(1500); ok('remembers', M().facts[0] === 'ぼくは猫が好き');
     await say('遅い'); await zz(900); await say('次の質問'); await until(() => !L.busy); await zz(300); ok('newer question wins', (await js("document.querySelector('#txt').textContent")).endsWith('思うな。'));
@@ -28,6 +31,10 @@ module.exports = async ({ app, win, L, S, M, dir, peek, watch, quiet, start, F, 
     await js("window.__h=[];new MutationObserver(()=>__h.push(document.querySelector('#txt').textContent)).observe(document.querySelector('#txt'),{childList:true})"); await say('中国'); await zz(300); await until(() => !L.busy); await zz(1500); await until(() => !L.busy); await zz(300); ok('no Chinese, said again', (await js("document.querySelector('#txt').textContent")).endsWith('思うな。') && !(await js("__h.join('')")).includes('读'));
     await say('黒曜石ってなに？'); await until(() => js("!!document.querySelector('#btns button')"), 60); await zz(200); ok('looks it up', last().wiki === true); await shot('4b-wiki'); await js("document.querySelector('#btns button').click()"); await zz(200); ok('shows the page', opened.pop() === 'https://mc.example/obsidian');
     await say('長い'); await until(() => !L.busy, 90); await zz(200); await shot('5-long'); ok('long answer stays inside', await js("document.querySelector('#bub').getBoundingClientRect().top>=0"));
+    await say('これを一緒に見たいの'); await until(() => L.movie && !L.busy && last().t.includes('一緒に')); await zz(400);
+    ok('watches together, without refusing or searching', L.watch && last().img && !last().wiki && (await txt()).startsWith('やったー')); await peek(true); await zz(300); ok('says something about it', (await txt()).startsWith('でっか') && last().n_img === 3 && L.movie.notes[0] === '城が出た'); await shot('6b-movie');
+    await say('これなに？'); await until(() => !L.busy && last().t.includes('これなに')); await zz(300); ok('knows what was seen, does not search', last().notes && !last().wiki);
+    await say('終わった！'); await until(() => !L.movie, 60); ok('ends', !L.watch && !L.movie);
     const n0 = JSON.parse(fs.readFileSync(T + '/seen.json')).length; await peek(true); ok('never looks while off', JSON.parse(fs.readFileSync(T + '/seen.json')).length === n0);
     watch(true); await peek(true); await zz(500); await shot('6-invite'); ok('invites', await js("document.querySelectorAll('#btns button').length===2")); ok('nothing opened by itself', opened.length === 0); ok('likes grow', M().likes[0] === 'お城');
     await js("document.querySelector('#btns .go').click()"); await zz(200); ok('opens after yes', opened.length === 1 && opened[0].startsWith('https://www.youtube.com/results?search_query='));

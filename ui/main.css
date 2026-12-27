@@ -10,7 +10,7 @@ button:hover{background:#ffdcbd}button:focus-visible,input:focus-visible{outline
 #ask{display:flex;gap:6px;width:100%;background:#fffdf9;border:2px solid #ead9c8;border-radius:99px;padding:5px;box-shadow:0 4px 14px #4a3b3b26}
 #q{flex:1;min-width:0;border:0;background:transparent;font:inherit;color:inherit;padding:0 10px;border-radius:99px}#ask button{flex:none;padding:6px 12px}
 [aria-pressed=true]{background:#4f8a5b!important;color:#fff}
-#bar{display:flex;gap:6px;font-size:13px}#bar button{background:#fffdf9;border:2px solid #ead9c8;padding:3px 12px}
+#bar{display:flex;gap:5px;font-size:13px}#bar button{background:#fffdf9;border:2px solid #ead9c8;padding:3px 9px;white-space:nowrap}
 #me{position:relative;display:flex;justify-content:center}
 #badge{position:absolute;top:-4px;left:78%;white-space:nowrap;background:#4f8a5b;color:#fff;font-size:11px;line-height:1.5;padding:1px 9px;border-radius:99px;z-index:1}
 #mo{background:none;padding:0;border-radius:45%;width:var(--s);cursor:grab;touch-action:none;line-height:0}#mo:hover{background:none}

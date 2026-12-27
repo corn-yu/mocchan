@@ -38,3 +38,17 @@ t('looking up', () => {
   a.ok(B.wikiUrl('a&action=edit').includes('gsrsearch=a%26action%3Dedit')); a.deepEqual(B.readWiki(null), []); a.deepEqual(B.readWiki({ query: { pages: [{ title: 'b', index: 2, extract: 'B' }, { title: 'a', index: 1, extract: 'A' }, { title: 'c', index: 3 }] } }).map(p => p.title), ['a', 'b']);
   a.equal(B.pageUrl('A/B?C'), 'https://ja.wikipedia.org/wiki/A%2FB%3FC'); a.ok(B.chatMessages(S, M, [], 'x', null, '', [{ title: 'T', text: 'Z' }]).at(-1).content.includes('【T】Z'));
 });
+t('what somebody wants', () => {
+  const w = { together: ['一緒に動画見よ！', 'これを一緒に見たいの', 'いっしょにこの動画みよう', '映画見ない？', 'YouTube見ようよ', '一緒に見て！'], seeing: ['じゃあ画面見えてる？', '画面見える？', '見えてる？', 'これ見える？'], show: ['画面見て', 'ちょっと画面みてよ'], this: ['これなに？', 'これって何', 'この人だれ？'.slice(0, 0) + 'これどう思う？'], find: ['この動画のこと調べて', '明日の天気を検索して'], '': ['やっほー', 'StoneBlock 4の最初って何すればいい？', '昨日一緒に見た映画おもしろかったね', '見たくない', '今日は一緒に遊ぼう', '黒曜石ってなに？'] };
+  for (const [k, l] of Object.entries(w)) for (const x of l) a.equal(B.intent(x), k, x);
+  for (const x of ['終わった！', 'もうおわりにしよ', 'ここまでにしよう', '見終わったよ']) a.equal(B.intent(x, true), 'end', x);
+  for (const x of ['いつ終わるの？', 'まだ終わってない', 'おもしろいね']) a.notEqual(B.intent(x, true), 'end', x);
+  a.equal(B.asks('これおもしろいね'), false); a.equal(B.asks('黒曜石ってなに？'), true);
+  for (const x of ['ごめんね。私は動画を再生することができないよ', '一緒に見ることはできません']) a.equal(B.refuses(x), true, x);
+  for (const x of ['わーい、見よう！', 'この敵、倒せるかな？', 'すごい！こんなのできるんだ']) a.equal(B.refuses(x), false, x);
+});
+t('says what is true now', () => {
+  const c = (shot, o) => B.chatMessages(S, M, [], 'x', shot, 'T', null, o).at(-1).content;
+  a.ok(c(null).includes('見えていない')); a.ok(!c('A').includes('見えていない')); a.ok(c('A', { movie: true, notes: ['城が出た'] }).includes('城が出た'));
+  a.deepEqual(B.readScene('{"scene":"城","speak":true,"say":"でか！","mood":"happy"}'), { scene: '城', say: 'でか！', mood: 'happy' }); a.equal(B.readScene('{"scene":"城","speak":true,"say":"動画は再生できないよ","mood":"happy"}').say, ''); a.equal(B.readScene('x'), null);
+});
